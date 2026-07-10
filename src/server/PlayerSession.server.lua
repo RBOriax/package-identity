@@ -22,9 +22,32 @@ local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Iden
 local Constants = require(sharedRoot:WaitForChild("Constants"))
 
 local canSave = {} -- [Player] = false when this session must never write to the store
+local savingLocks = {} -- [userId] = true while a save for that key is in flight
+
+-- All writes go through here so saves for one player never overlap and
+-- always land in the order they were requested.
+local function lockedSave(userId, data)
+	while savingLocks[userId] do
+		task.wait(0.1)
+	end
+	savingLocks[userId] = true
+	DataStoreManager.save(userId, data)
+	savingLocks[userId] = nil
+end
 
 local function onPlayerAdded(player)
-	local data, loaded = DataStoreManager.load(player.UserId)
+	local userId = player.UserId
+	-- Anti-dupe: a final save from this player's previous visit may still be
+	-- in flight (fast rejoin). Loading before it lands would hand the player
+	-- stale data and roll back -- or duplicate -- their progress.
+	while savingLocks[userId] do
+		task.wait(0.1)
+	end
+	if player.Parent == nil then
+		return
+	end
+
+	local data, loaded = DataStoreManager.load(userId)
 	if player.Parent == nil then
 		return -- left while their data was loading
 	end
@@ -55,7 +78,7 @@ end
 
 local function persist(player, finalData)
 	if finalData and canSave[player] ~= false then
-		DataStoreManager.save(player.UserId, finalData)
+		lockedSave(player.UserId, finalData)
 	end
 end
 
@@ -79,7 +102,7 @@ task.spawn(function()
 			if canSave[player] then
 				local snapshot = IdentityProvider:GetSaveData(player)
 				if snapshot then
-					task.spawn(DataStoreManager.save, player.UserId, snapshot)
+					task.spawn(lockedSave, player.UserId, snapshot)
 				end
 			end
 		end

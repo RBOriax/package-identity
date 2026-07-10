@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 assert(RunService:IsServer(), "the Walk EXP module is server-only")
 
 local STEP_TOLERANCE = 3 -- multiples of WalkSpeed per step before movement is discarded
+local CREDIT_TOLERANCE = 1.1 -- credited distance per step is capped near WalkSpeed
 
 local Walk = {}
 
@@ -51,18 +52,27 @@ function Walk.Track(player, studsPerTrigger, callback)
 				return
 			end
 
-			-- Grounded, deliberate movement only.
-			if humanoid.FloorMaterial == Enum.Material.Air or humanoid.MoveDirection.Magnitude <= 0 then
+			-- Grounded, deliberate movement only: not seated (vehicles do not
+			-- count as walking), not airborne, and actively moving.
+			if
+				humanoid.SeatPart
+				or humanoid.FloorMaterial == Enum.Material.Air
+				or humanoid.MoveDirection.Magnitude <= 0
+			then
 				return
 			end
 
 			local step = ((position - previous) * Vector3.new(1, 0, 1)).Magnitude
-			local maxLegitStep = math.max(humanoid.WalkSpeed, 1) * deltaTime * STEP_TOLERANCE
-			if step > maxLegitStep then
-				return -- teleport or physics glitch; do not count it
+			local speedCap = math.max(humanoid.WalkSpeed, 1) * deltaTime
+			if step > speedCap * STEP_TOLERANCE then
+				return -- teleport or physics glitch; do not count it at all
 			end
 
-			accumulated += step
+			-- Zero-trust crediting: clients own their character physics, so a
+			-- speed exploiter can move faster than WalkSpeed while staying
+			-- under the teleport threshold. Credit each step at no more than
+			-- the humanoid's real WalkSpeed so exploiting earns nothing.
+			accumulated += math.min(step, speedCap * CREDIT_TOLERANCE)
 			while accumulated >= studsPerTrigger do
 				accumulated -= studsPerTrigger
 				task.spawn(callback)

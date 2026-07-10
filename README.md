@@ -1,6 +1,6 @@
 # Identity Package
 
-**Version:** 0.1.2
+**Version:** 0.1.3
 
 A highly secure Identity/Class system package for Roblox, built on a strict
 **Zero-Trust architecture**. Players collect identities (classes) as UUID
@@ -21,6 +21,7 @@ packages (Trade, Admin, ...) all talk to it and never to each other's data.
 | [wiki/API.md](wiki/API.md) | The Central API: every `IdentityProvider` method, with examples |
 | [wiki/STORAGE.md](wiki/STORAGE.md) | DataStore schema and the isolated backpack mechanics |
 | [wiki/FEATURE.md](wiki/FEATURE.md) | Features: passive EXP, shared EXP events, and overloading |
+| [wiki/SECURITY.md](wiki/SECURITY.md) | Player-action threat model, guarantees, and residual risks |
 
 ## Layout at a glance
 
