@@ -68,6 +68,10 @@ function Professions.getExpRequirement(config, level)
 	return config.ExpPerLevel or Constants.DEFAULT_EXP_PER_LEVEL
 end
 
+-- Bound on loop iterations per grant for dynamic requirements, so hostile
+-- EXP values (corrupt saves, buggy trade injections) cannot stall the server.
+local MAX_LEVEL_UPS_PER_GRANT = 1000
+
 -- Adds EXP to a record, levelling up within the config's MaxLevel hard cap.
 -- Returns true when the record changed.
 function Professions.grantExp(record, config, amount)
@@ -79,15 +83,33 @@ function Professions.grantExp(record, config, amount)
 	end
 
 	record.Exp += math.floor(amount)
-	local required = Professions.getExpRequirement(config, record.Level)
-	while record.Exp >= required do
-		record.Exp -= required
-		record.Level += 1
-		if record.Level >= config.MaxLevel then
-			record.Exp = 0
-			break
+
+	if type(config.GetExpRequirement) ~= "function" then
+		-- Flat requirement: level up arithmetically, in constant time even
+		-- for absurd EXP values.
+		local required = Professions.getExpRequirement(config, record.Level)
+		local levels = math.min(math.floor(record.Exp / required), config.MaxLevel - record.Level)
+		record.Exp -= levels * required
+		record.Level += levels
+	else
+		-- Dynamic requirements need the loop; bound it defensively.
+		local required = Professions.getExpRequirement(config, record.Level)
+		local levelUps = 0
+		while record.Exp >= required and record.Level < config.MaxLevel do
+			if levelUps >= MAX_LEVEL_UPS_PER_GRANT then
+				warn("[IdentityProvider] EXP grant exceeded the level-up bound; discarding the overflow")
+				record.Exp = math.min(record.Exp, required - 1)
+				break
+			end
+			record.Exp -= required
+			record.Level += 1
+			levelUps += 1
+			required = Professions.getExpRequirement(config, record.Level)
 		end
-		required = Professions.getExpRequirement(config, record.Level)
+	end
+
+	if record.Level >= config.MaxLevel then
+		record.Exp = 0
 	end
 	return true
 end

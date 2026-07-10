@@ -342,11 +342,15 @@ function IdentityProvider:AddIdentityData(player, uuid, data)
 		return false
 	end
 
+	-- Zero-trust: enforce the schema invariants (Level within the cap and
+	-- Exp below the current level's requirement) on whatever comes in.
 	local config = Professions.getOrFallback(data.ClassType)
+	local level = math.clamp(math.floor(tonumber(data.Level) or 1), 1, config.MaxLevel)
+	local maxExp = if level >= config.MaxLevel then 0 else Professions.getExpRequirement(config, level) - 1
 	session.data.IdentityData[uuid] = {
 		ClassType = data.ClassType,
-		Level = math.clamp(math.floor(tonumber(data.Level) or 1), 1, config.MaxLevel),
-		Exp = math.max(math.floor(tonumber(data.Exp) or 0), 0),
+		Level = level,
+		Exp = math.clamp(math.floor(tonumber(data.Exp) or 0), 0, math.max(maxExp, 0)),
 		Backpack = Util.sanitizeNameList(data.Backpack),
 	}
 	table.insert(session.data.BaseProfession.Inventory, uuid)

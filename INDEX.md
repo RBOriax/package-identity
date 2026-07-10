@@ -23,6 +23,7 @@ the project goals, context, and setup instructions.
 | `wiki/API.md` | Reference for the Central API (`IdentityProvider`) |
 | `wiki/STORAGE.md` | DataStore schema and isolated backpack mechanics |
 | `wiki/FEATURE.md` | Feature guide: passive EXP, shared EXP events, overloading |
+| `wiki/SECURITY.md` | Player-action threat model, guarantees, and residual risks |
 
 ## Source (`src/`)
 
