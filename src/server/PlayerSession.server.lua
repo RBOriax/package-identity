@@ -89,14 +89,11 @@ end)
 game:BindToClose(function()
 	local pending = 0
 	for _, player in ipairs(Players:GetPlayers()) do
-		local finalData = IdentityProvider:EndSession(player)
-		if finalData and canSave[player] ~= false then
-			pending += 1
-			task.spawn(function()
-				DataStoreManager.save(player.UserId, finalData)
-				pending -= 1
-			end)
-		end
+		pending += 1
+		task.spawn(function()
+			onPlayerRemoving(player)
+			pending -= 1
+		end)
 	end
 	while pending > 0 do
 		task.wait(0.1)

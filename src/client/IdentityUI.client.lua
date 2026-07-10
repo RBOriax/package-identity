@@ -18,81 +18,78 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 -- HUD construction --------------------------------------------------------------
 
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "IdentityHud"
-screenGui.ResetOnSpawn = false
-screenGui.IgnoreGuiInset = true
+local function create(className, props, parent)
+	local instance = Instance.new(className)
+	for key, value in pairs(props) do
+		instance[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
 
-local panel = Instance.new("Frame")
-panel.Name = "Panel"
-panel.AnchorPoint = Vector2.new(0, 1)
-panel.Position = UDim2.new(0, 16, 1, -16)
-panel.Size = UDim2.fromOffset(250, 92)
-panel.BackgroundColor3 = Color3.fromRGB(24, 26, 32)
-panel.BackgroundTransparency = 0.2
-panel.BorderSizePixel = 0
-panel.Parent = screenGui
+local screenGui = create("ScreenGui", { Name = "IdentityHud", ResetOnSpawn = false, IgnoreGuiInset = true })
 
-local panelCorner = Instance.new("UICorner")
-panelCorner.CornerRadius = UDim.new(0, 8)
-panelCorner.Parent = panel
+local panel = create("Frame", {
+	Name = "Panel",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -16),
+	Size = UDim2.fromOffset(250, 92),
+	BackgroundColor3 = Color3.fromRGB(24, 26, 32),
+	BackgroundTransparency = 0.2,
+	BorderSizePixel = 0,
+}, screenGui)
+create("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
 
-local professionLabel = Instance.new("TextLabel")
-professionLabel.Name = "Profession"
-professionLabel.Position = UDim2.fromOffset(12, 8)
-professionLabel.Size = UDim2.new(1, -24, 0, 24)
-professionLabel.BackgroundTransparency = 1
-professionLabel.Font = Enum.Font.GothamBold
-professionLabel.TextSize = 18
-professionLabel.TextColor3 = Color3.fromRGB(240, 240, 245)
-professionLabel.TextXAlignment = Enum.TextXAlignment.Left
-professionLabel.Text = "Loading..."
-professionLabel.Parent = panel
+local professionLabel = create("TextLabel", {
+	Name = "Profession",
+	Position = UDim2.fromOffset(12, 8),
+	Size = UDim2.new(1, -24, 0, 24),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.GothamBold,
+	TextSize = 18,
+	TextColor3 = Color3.fromRGB(240, 240, 245),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "Loading...",
+}, panel)
 
-local levelLabel = Instance.new("TextLabel")
-levelLabel.Name = "Level"
-levelLabel.Position = UDim2.fromOffset(12, 34)
-levelLabel.Size = UDim2.new(1, -24, 0, 18)
-levelLabel.BackgroundTransparency = 1
-levelLabel.Font = Enum.Font.Gotham
-levelLabel.TextSize = 14
-levelLabel.TextColor3 = Color3.fromRGB(190, 195, 205)
-levelLabel.TextXAlignment = Enum.TextXAlignment.Left
-levelLabel.Text = ""
-levelLabel.Parent = panel
+local levelLabel = create("TextLabel", {
+	Name = "Level",
+	Position = UDim2.fromOffset(12, 34),
+	Size = UDim2.new(1, -24, 0, 18),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	TextSize = 14,
+	TextColor3 = Color3.fromRGB(190, 195, 205),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "",
+}, panel)
 
-local barBack = Instance.new("Frame")
-barBack.Name = "ExpBar"
-barBack.Position = UDim2.new(0, 12, 1, -28)
-barBack.Size = UDim2.new(1, -24, 0, 16)
-barBack.BackgroundColor3 = Color3.fromRGB(45, 48, 58)
-barBack.BorderSizePixel = 0
-barBack.Parent = panel
+local barBack = create("Frame", {
+	Name = "ExpBar",
+	Position = UDim2.new(0, 12, 1, -28),
+	Size = UDim2.new(1, -24, 0, 16),
+	BackgroundColor3 = Color3.fromRGB(45, 48, 58),
+	BorderSizePixel = 0,
+}, panel)
+create("UICorner", { CornerRadius = UDim.new(0, 6) }, barBack)
 
-local barBackCorner = Instance.new("UICorner")
-barBackCorner.CornerRadius = UDim.new(0, 6)
-barBackCorner.Parent = barBack
+local barFill = create("Frame", {
+	Name = "Fill",
+	Size = UDim2.new(0, 0, 1, 0),
+	BackgroundColor3 = Color3.fromRGB(90, 170, 255),
+	BorderSizePixel = 0,
+}, barBack)
+create("UICorner", { CornerRadius = UDim.new(0, 6) }, barFill)
 
-local barFill = Instance.new("Frame")
-barFill.Name = "Fill"
-barFill.Size = UDim2.new(0, 0, 1, 0)
-barFill.BackgroundColor3 = Color3.fromRGB(90, 170, 255)
-barFill.BorderSizePixel = 0
-barFill.Parent = barBack
-
-local barFillCorner = Instance.new("UICorner")
-barFillCorner.CornerRadius = UDim.new(0, 6)
-barFillCorner.Parent = barFill
-
-local expLabel = Instance.new("TextLabel")
-expLabel.Name = "ExpText"
-expLabel.Size = UDim2.new(1, 0, 1, 0)
-expLabel.BackgroundTransparency = 1
-expLabel.Font = Enum.Font.Gotham
-expLabel.TextSize = 12
-expLabel.TextColor3 = Color3.fromRGB(240, 240, 245)
-expLabel.Text = ""
-expLabel.Parent = barBack
+local expLabel = create("TextLabel", {
+	Name = "ExpText",
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Gotham,
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(240, 240, 245),
+	Text = "",
+}, barBack)
 
 -- Rendering ----------------------------------------------------------------------
 

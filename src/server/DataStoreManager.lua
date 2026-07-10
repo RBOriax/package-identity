@@ -18,6 +18,8 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "DataStoreManager is server-only")
 
+local Util = require(script.Parent:WaitForChild("internal"):WaitForChild("Util"))
+
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
 local Constants = require(sharedRoot:WaitForChild("Constants"))
 
@@ -54,19 +56,6 @@ function DataStoreManager.getDefaultData()
 	}
 end
 
-local function sanitizeNameList(list)
-	local names, seen = {}, {}
-	if type(list) == "table" then
-		for _, name in ipairs(list) do
-			if type(name) == "string" and name ~= "" and not seen[name] then
-				seen[name] = true
-				table.insert(names, name)
-			end
-		end
-	end
-	return names
-end
-
 -- Zero-trust reconciliation: whatever comes back from the DataStore is forced
 -- into the schema; corrupt or foreign values are dropped, missing fields get
 -- their defaults, and the Inventory is resynchronized with IdentityData.
@@ -79,7 +68,7 @@ function DataStoreManager.reconcile(data)
 	local base = if type(data.BaseProfession) == "table" then data.BaseProfession else {}
 	clean.BaseProfession.Level = math.max(math.floor(tonumber(base.Level) or 1), 1)
 	clean.BaseProfession.Exp = math.max(math.floor(tonumber(base.Exp) or 0), 0)
-	clean.BaseProfession.Backpack = sanitizeNameList(base.Backpack)
+	clean.BaseProfession.Backpack = Util.sanitizeNameList(base.Backpack)
 
 	if type(data.IdentityData) == "table" then
 		for uuid, identity in pairs(data.IdentityData) do
@@ -94,7 +83,7 @@ function DataStoreManager.reconcile(data)
 					ClassType = identity.ClassType,
 					Level = math.max(math.floor(tonumber(identity.Level) or 1), 1),
 					Exp = math.max(math.floor(tonumber(identity.Exp) or 0), 0),
-					Backpack = sanitizeNameList(identity.Backpack),
+					Backpack = Util.sanitizeNameList(identity.Backpack),
 				}
 			end
 		end
