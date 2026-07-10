@@ -135,12 +135,14 @@ local function withRetries(operationName, operation)
 		if ok then
 			return true, result
 		end
-		warn(("[Identity] %s failed (attempt %d/%d): %s"):format(
-			operationName,
-			attempt,
-			Constants.DATASTORE_RETRIES,
-			tostring(result)
-		))
+		warn(
+			("[Identity] %s failed (attempt %d/%d): %s"):format(
+				operationName,
+				attempt,
+				Constants.DATASTORE_RETRIES,
+				tostring(result)
+			)
+		)
 		if attempt < Constants.DATASTORE_RETRIES then
 			task.wait(retryDelay)
 			retryDelay *= 2

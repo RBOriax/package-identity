@@ -13,6 +13,7 @@
 ]]
 
 local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -74,10 +75,7 @@ local function getSession(player, methodName)
 	end
 	local session = sessions[player]
 	if not session then
-		warn(("[IdentityProvider] %s called for %s before their data finished loading"):format(
-			methodName,
-			player.Name
-		))
+		warn(("[IdentityProvider] %s called for %s before their data finished loading"):format(methodName, player.Name))
 		return nil
 	end
 	return session
@@ -280,10 +278,12 @@ local function restoreBackpack(player, session, key)
 				present[name] = true
 				template:Clone().Parent = backpack
 			else
-				warn(("[IdentityProvider] No template for tool %q in ServerStorage.%s; it cannot be restored"):format(
-					name,
-					Constants.TOOL_TEMPLATE_FOLDER
-				))
+				warn(
+					("[IdentityProvider] No template for tool %q in ServerStorage.%s; it cannot be restored"):format(
+						name,
+						Constants.TOOL_TEMPLATE_FOLDER
+					)
+				)
 			end
 		end
 	end
@@ -817,10 +817,12 @@ function IdentityProvider:InitSession(player, data)
 	-- Drop a saved pointer to an identity that no longer exists.
 	local savedUuid = data.ActiveIdentityUUID
 	if savedUuid ~= nil and data.IdentityData[savedUuid] == nil then
-		warn(("[IdentityProvider] Discarding unknown ActiveIdentityUUID %s for %s"):format(
-			tostring(savedUuid),
-			player.Name
-		))
+		warn(
+			("[IdentityProvider] Discarding unknown ActiveIdentityUUID %s for %s"):format(
+				tostring(savedUuid),
+				player.Name
+			)
+		)
 		data.ActiveIdentityUUID = nil
 	end
 
@@ -916,5 +918,11 @@ Remotes.RequestStats.OnServerInvoke = function(player)
 	local session = sessions[player]
 	return if session then buildStats(session) else nil
 end
+
+-- EndSession covers normal teardown; this covers players who leave without
+-- ever getting a session (for example after a failed data load).
+Players.PlayerRemoving:Connect(function(player)
+	statsCooldown[player] = nil
+end)
 
 return IdentityProvider
