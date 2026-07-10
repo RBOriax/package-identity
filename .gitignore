@@ -1,0 +1,14 @@
+# Rojo build artifacts
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+
+# Wally installed dependencies
+/Packages
+/ServerPackages
+/DevPackages
+
+# Selene generated standard library
+roblox.yml

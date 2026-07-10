@@ -1,0 +1,36 @@
+{
+	"name": "rbidentity",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"$className": "ReplicatedStorage",
+			"Packages": {
+				"$className": "Folder",
+				"Identity": {
+					"$path": "src/shared"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"$className": "ServerScriptService",
+			"Packages": {
+				"$className": "Folder",
+				"Identity": {
+					"$path": "src/server"
+				}
+			}
+		},
+		"StarterPlayer": {
+			"$className": "StarterPlayer",
+			"StarterPlayerScripts": {
+				"$className": "StarterPlayerScripts",
+				"Packages": {
+					"$className": "Folder",
+					"Identity": {
+						"$path": "src/client"
+					}
+				}
+			}
+		}
+	}
+}
