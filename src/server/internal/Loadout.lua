@@ -20,46 +20,26 @@ local Loadout = {}
 
 -- Holding folders --------------------------------------------------------------
 
-local function getBackpackRoot(create)
-	local root = ServerStorage:FindFirstChild(Constants.BACKPACK_STORAGE_FOLDER)
-	if not root and create then
-		root = Instance.new("Folder")
-		root.Name = Constants.BACKPACK_STORAGE_FOLDER
-		root.Parent = ServerStorage
+local function findOrCreate(parent, name, create)
+	local found = parent and parent:FindFirstChild(name)
+	if found or not create then
+		return found
 	end
-	return root
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+local function getPlayerFolder(player, create)
+	local root = findOrCreate(ServerStorage, Constants.BACKPACK_STORAGE_FOLDER, create)
+	return findOrCreate(root, tostring(player.UserId), create)
 end
 
 -- Each identity gets its own holding folder:
 -- ServerStorage/IdentityBackpacks/<UserId>/<uuid or __base>
 local function getHoldingFolder(player, key, create)
-	local root = getBackpackRoot(create)
-	if not root then
-		return nil
-	end
-	local playerFolder = root:FindFirstChild(tostring(player.UserId))
-	if not playerFolder then
-		if not create then
-			return nil
-		end
-		playerFolder = Instance.new("Folder")
-		playerFolder.Name = tostring(player.UserId)
-		playerFolder.Parent = root
-	end
-	local folder = playerFolder:FindFirstChild(key)
-	if not folder then
-		if not create then
-			return nil
-		end
-		folder = Instance.new("Folder")
-		folder.Name = key
-		folder.Parent = playerFolder
-	end
-	return folder
-end
-
-local function getToolTemplates()
-	return ServerStorage:FindFirstChild(Constants.TOOL_TEMPLATE_FOLDER)
+	return findOrCreate(getPlayerFolder(player, create), key, create)
 end
 
 -- Destroys one identity's holding folder (identity removal).
@@ -72,8 +52,7 @@ end
 
 -- Destroys the player's whole holding tree (session teardown).
 function Loadout.destroyAll(player)
-	local root = getBackpackRoot(false)
-	local playerFolder = root and root:FindFirstChild(tostring(player.UserId))
+	local playerFolder = getPlayerFolder(player, false)
 	if playerFolder then
 		playerFolder:Destroy()
 	end
@@ -192,7 +171,7 @@ function Loadout.restore(player, session, key)
 		end
 	end
 
-	local templates = getToolTemplates()
+	local templates = ServerStorage:FindFirstChild(Constants.TOOL_TEMPLATE_FOLDER)
 	for _, name in ipairs(record.Backpack) do
 		if not present[name] then
 			local template = templates and templates:FindFirstChild(name)
@@ -259,24 +238,24 @@ function Loadout.onCharacterSpawned(player, session, character)
 			return
 		end
 
-		-- Tools handed out by StarterPack belong to the base profession.
+		-- Tools handed out by StarterPack belong to the base profession: merge
+		-- their names into its list and, when another identity is live, park
+		-- the instances in the base holding folder (duplicates are destroyed).
 		local base = session.data.BaseProfession
 		local seen = {}
 		for _, name in ipairs(base.Backpack) do
 			seen[name] = true
 		end
 		for _, tool in ipairs(Loadout.collectLiveTools(player)) do
-			if session.liveKey == Sessions.BASE_KEY then
-				if not seen[tool.Name] then
-					seen[tool.Name] = true
-					table.insert(base.Backpack, tool.Name)
-				end
-			elseif seen[tool.Name] then
-				tool:Destroy()
-			else
+			local baseIsLive = session.liveKey == Sessions.BASE_KEY
+			if not seen[tool.Name] then
 				seen[tool.Name] = true
 				table.insert(base.Backpack, tool.Name)
-				tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
+				if not baseIsLive then
+					tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
+				end
+			elseif not baseIsLive then
+				tool:Destroy()
 			end
 		end
 

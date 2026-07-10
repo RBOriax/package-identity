@@ -22,4 +22,18 @@ function Util.isPlayer(value)
 	return typeof(value) == "Instance" and value:IsA("Player")
 end
 
+-- Reduces any value to a clean, duplicate-free array of non-empty strings.
+function Util.sanitizeNameList(list)
+	local names, seen = {}, {}
+	if type(list) == "table" then
+		for _, name in ipairs(list) do
+			if type(name) == "string" and name ~= "" and not seen[name] then
+				seen[name] = true
+				table.insert(names, name)
+			end
+		end
+	end
+	return names
+end
+
 return Util

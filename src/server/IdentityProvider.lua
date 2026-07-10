@@ -116,34 +116,28 @@ function IdentityProvider:AwardItem(player, uuid, professionArg)
 		return nil
 	end
 
-	local pool = {}
-	local argType = typeof(professionArg)
-	if argType == "nil" then
-		for _, name in ipairs(Professions.names()) do
-			if name ~= Constants.BASE_PROFESSION_NAME then
-				table.insert(pool, name)
-			end
-		end
-	elseif argType == "string" then
-		if Professions.get(professionArg) and professionArg ~= Constants.BASE_PROFESSION_NAME then
-			table.insert(pool, professionArg)
-		else
-			warn(("[IdentityProvider] AwardItem: %q is not a registered awardable profession"):format(professionArg))
-			return nil
-		end
-	elseif argType == "table" then
-		for _, name in ipairs(professionArg) do
-			if type(name) == "string" and Professions.get(name) and name ~= Constants.BASE_PROFESSION_NAME then
-				table.insert(pool, name)
-			end
-		end
+	-- Overloading: normalize the argument into a candidate list, then keep
+	-- only registered, awardable professions and pick one at random.
+	local candidates
+	if professionArg == nil then
+		candidates = Professions.names()
+	elseif type(professionArg) == "string" then
+		candidates = { professionArg }
+	elseif type(professionArg) == "table" then
+		candidates = professionArg
 	else
 		warn("[IdentityProvider] AwardItem: professionArg must be nil, a string, or a table of strings")
 		return nil
 	end
 
+	local pool = {}
+	for _, name in ipairs(candidates) do
+		if type(name) == "string" and Professions.get(name) and name ~= Constants.BASE_PROFESSION_NAME then
+			table.insert(pool, name)
+		end
+	end
 	if #pool == 0 then
-		warn("[IdentityProvider] AwardItem: no registered profession matched the request")
+		warn("[IdentityProvider] AwardItem: no registered awardable profession matched the request")
 		return nil
 	end
 	table.sort(pool)
@@ -349,21 +343,11 @@ function IdentityProvider:AddIdentityData(player, uuid, data)
 	end
 
 	local config = Professions.getOrFallback(data.ClassType)
-	local backpack, seen = {}, {}
-	if type(data.Backpack) == "table" then
-		for _, name in ipairs(data.Backpack) do
-			if type(name) == "string" and name ~= "" and not seen[name] then
-				seen[name] = true
-				table.insert(backpack, name)
-			end
-		end
-	end
-
 	session.data.IdentityData[uuid] = {
 		ClassType = data.ClassType,
 		Level = math.clamp(math.floor(tonumber(data.Level) or 1), 1, config.MaxLevel),
 		Exp = math.max(math.floor(tonumber(data.Exp) or 0), 0),
-		Backpack = backpack,
+		Backpack = Util.sanitizeNameList(data.Backpack),
 	}
 	table.insert(session.data.BaseProfession.Inventory, uuid)
 	return true
