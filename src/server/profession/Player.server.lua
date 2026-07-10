@@ -17,10 +17,10 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "profession scripts are server-only")
 
-local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider"))
+local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local CONFIG = {
 	MaxLevel = math.huge, -- the base profession never stops levelling

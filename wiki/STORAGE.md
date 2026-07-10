@@ -5,7 +5,7 @@ isolated from all the others.
 
 ## DataStore schema
 
-DataStore: `IdentityData_v1` (see `src/shared/Constants.lua`), one key per
+DataStore: `IdentityData_v1` (see `src/shared/Constants.shared.lua`), one key per
 player: `tostring(player.UserId)`.
 
 ```lua

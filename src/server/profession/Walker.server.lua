@@ -19,8 +19,8 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "profession scripts are server-only")
 
-local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider"))
-local Walk = require(script.Parent.Parent:WaitForChild("exp"):WaitForChild("Walk"))
+local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider.shared"))
+local Walk = require(script.Parent.Parent:WaitForChild("exp"):WaitForChild("Walk.shared"))
 
 local PROFESSION_NAME = "Walker"
 

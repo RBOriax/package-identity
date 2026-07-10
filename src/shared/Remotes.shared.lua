@@ -11,7 +11,7 @@
 
 local RunService = game:GetService("RunService")
 
-local Constants = require(script.Parent:WaitForChild("Constants"))
+local Constants = require(script.Parent:WaitForChild("Constants.shared"))
 
 local root = script.Parent
 

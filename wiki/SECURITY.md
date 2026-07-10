@@ -26,7 +26,7 @@ player actions: remotes, movement, kills, tools, and session timing.
 There is intentionally **no remote that mutates identity state**. Equipping,
 awarding, trading, and EXP are exclusively server-side API calls.
 
-### Movement (`exp/Walk.lua`)
+### Movement (`exp/Walk.shared.lua`)
 
 Roblox clients own their character physics, so position reports cannot be
 fully trusted. The monitor therefore:
@@ -40,7 +40,7 @@ fully trusted. The monitor therefore:
   a speed exploiter moving below the teleport threshold still earns EXP no
   faster than a legitimate walker.
 
-### Kills (`exp/Kill.lua`)
+### Kills (`exp/Kill.shared.lua`)
 
 - Attribution comes from the `creator` ObjectValue, which only server-side
   weapon code (via `Kill.Tag`) can plant -- clients cannot create

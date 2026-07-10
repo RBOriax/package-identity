@@ -27,14 +27,14 @@ local RunService = game:GetService("RunService")
 assert(RunService:IsServer(), "IdentityProvider is server-only; it must never run on a client")
 
 local internal = script.Parent:WaitForChild("internal")
-local ClientSync = require(internal:WaitForChild("ClientSync"))
-local Loadout = require(internal:WaitForChild("Loadout"))
-local Professions = require(internal:WaitForChild("Professions"))
-local Sessions = require(internal:WaitForChild("Sessions"))
-local Util = require(internal:WaitForChild("Util"))
+local ClientSync = require(internal:WaitForChild("ClientSync.shared"))
+local Loadout = require(internal:WaitForChild("Loadout.shared"))
+local Professions = require(internal:WaitForChild("Professions.shared"))
+local Sessions = require(internal:WaitForChild("Sessions.shared"))
+local Util = require(internal:WaitForChild("Util.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local BASE_KEY = Sessions.BASE_KEY
 local rng = Random.new()
