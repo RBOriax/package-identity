@@ -1,6 +1,6 @@
 # Identity Package
 
-**Version:** 0.1.0
+**Version:** 0.1.1
 
 A highly secure Identity/Class system package for Roblox, built on a strict
 **Zero-Trust architecture**. Players collect identities (classes) as UUID

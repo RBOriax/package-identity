@@ -6,6 +6,14 @@
 	Trade or Admin tools -- MUST require this module and go through its
 	methods. Nothing else may read or mutate identity data directly.
 
+	The implementation lives in the focused modules under ./internal:
+	  Professions  registry, EXP requirements, level-up math
+	  Sessions     per-player state, record lookup, save hooks
+	  Loadout      physical backpack, holding folders, humanoid stats
+	  ClientSync   read-only stat snapshots and the client remote surface
+	  Util         generic helpers
+	This module is the single public facade that orchestrates them.
+
 	Zero-trust rules enforced here:
 	* Server-only: requiring this module on a client raises an error.
 	* Every public method validates its arguments before touching state.
@@ -13,18 +21,23 @@
 ]]
 
 local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerStorage = game:GetService("ServerStorage")
 
 assert(RunService:IsServer(), "IdentityProvider is server-only; it must never run on a client")
 
+local internal = script.Parent:WaitForChild("internal")
+local ClientSync = require(internal:WaitForChild("ClientSync"))
+local Loadout = require(internal:WaitForChild("Loadout"))
+local Professions = require(internal:WaitForChild("Professions"))
+local Sessions = require(internal:WaitForChild("Sessions"))
+local Util = require(internal:WaitForChild("Util"))
+
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
 local Constants = require(sharedRoot:WaitForChild("Constants"))
-local Remotes = require(sharedRoot:WaitForChild("Remotes"))
 
-local BASE_KEY = "__base" -- internal backpack key for the base "player" profession
+local BASE_KEY = Sessions.BASE_KEY
+local rng = Random.new()
 
 local IdentityProvider = {}
 
@@ -38,404 +51,20 @@ IdentityProvider.IdentityEquipped = identityEquippedEvent.Event
 -- Fired with (player, uuid, classType) after an identity stops being active.
 IdentityProvider.IdentityUnequipped = identityUnequippedEvent.Event
 
--- Internal state ---------------------------------------------------------------
-
-local sessions = {} -- [Player] = { data, liveKey, connections }
-local professions = {} -- [name] = registered profession config
-local saveHooks = {} -- functions(player) run synchronously before save snapshots
-local statsCooldown = {} -- [Player] = os.clock() of the last RequestStats call
-local rng = Random.new()
-
-local FALLBACK_CONFIG = {
-	MaxLevel = math.huge,
-	ExpPerLevel = Constants.DEFAULT_EXP_PER_LEVEL,
-}
-
--- Generic helpers ---------------------------------------------------------------
-
-local function deepCopy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local copy = {}
-	for key, child in pairs(value) do
-		copy[key] = deepCopy(child)
-	end
-	return copy
-end
-
-local function isPlayer(value)
-	return typeof(value) == "Instance" and value:IsA("Player")
-end
-
-local function getSession(player, methodName)
-	if not isPlayer(player) then
-		warn(("[IdentityProvider] %s called without a valid Player"):format(methodName))
-		return nil
-	end
-	local session = sessions[player]
-	if not session then
-		warn(("[IdentityProvider] %s called for %s before their data finished loading"):format(methodName, player.Name))
-		return nil
-	end
-	return session
-end
-
--- Profession helpers -------------------------------------------------------------
-
-local function getConfigByName(name)
-	return professions[name] or FALLBACK_CONFIG
-end
-
-local function getExpRequirement(config, level)
-	if type(config.GetExpRequirement) == "function" then
-		local ok, result = pcall(config.GetExpRequirement, level)
-		if ok and type(result) == "number" and result > 0 then
-			return result
-		end
-	end
-	return config.ExpPerLevel or Constants.DEFAULT_EXP_PER_LEVEL
-end
-
--- Returns (record, professionName) for a backpack key (identity UUID or BASE_KEY).
-local function getRecordForKey(session, key)
-	if key == BASE_KEY then
-		return session.data.BaseProfession, Constants.BASE_PROFESSION_NAME
-	end
-	local identity = session.data.IdentityData[key]
-	return identity, identity and identity.ClassType or nil
-end
-
-local function getActiveKey(session)
-	return session.data.ActiveIdentityUUID or BASE_KEY
-end
-
-local function getActiveProfessionName(session)
-	local _, name = getRecordForKey(session, getActiveKey(session))
-	return name or Constants.BASE_PROFESSION_NAME
-end
-
--- Isolated backpack helpers -------------------------------------------------------
-
-local function getBackpackRoot(create)
-	local root = ServerStorage:FindFirstChild(Constants.BACKPACK_STORAGE_FOLDER)
-	if not root and create then
-		root = Instance.new("Folder")
-		root.Name = Constants.BACKPACK_STORAGE_FOLDER
-		root.Parent = ServerStorage
-	end
-	return root
-end
-
--- Each identity gets its own holding folder:
--- ServerStorage/IdentityBackpacks/<UserId>/<uuid or __base>
-local function getHoldingFolder(player, key, create)
-	local root = getBackpackRoot(create)
-	if not root then
-		return nil
-	end
-	local playerFolder = root:FindFirstChild(tostring(player.UserId))
-	if not playerFolder then
-		if not create then
-			return nil
-		end
-		playerFolder = Instance.new("Folder")
-		playerFolder.Name = tostring(player.UserId)
-		playerFolder.Parent = root
-	end
-	local folder = playerFolder:FindFirstChild(key)
-	if not folder then
-		if not create then
-			return nil
-		end
-		folder = Instance.new("Folder")
-		folder.Name = key
-		folder.Parent = playerFolder
-	end
-	return folder
-end
-
-local function getToolTemplates()
-	return ServerStorage:FindFirstChild(Constants.TOOL_TEMPLATE_FOLDER)
-end
-
--- Tools currently in the physical Roblox Backpack or held by the character.
-local function collectLiveTools(player)
-	local tools = {}
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if backpack then
-		for _, child in ipairs(backpack:GetChildren()) do
-			if child:IsA("Tool") then
-				table.insert(tools, child)
-			end
-		end
-	end
-	local character = player.Character
-	if character then
-		for _, child in ipairs(character:GetChildren()) do
-			if child:IsA("Tool") then
-				table.insert(tools, child)
-			end
-		end
-	end
-	return tools
-end
-
-local function collectLiveToolNames(player)
-	local names, seen = {}, {}
-	for _, tool in ipairs(collectLiveTools(player)) do
-		if not seen[tool.Name] then
-			seen[tool.Name] = true
-			table.insert(names, tool.Name)
-		end
-	end
-	return names
-end
-
--- Refreshes the live identity's Backpack name list without moving instances.
-local function snapshotLiveNames(player, session)
-	local record = getRecordForKey(session, session.liveKey)
-	if not record then
-		return
-	end
-	local names = collectLiveToolNames(player)
-	if #names == 0 and not player.Character then
-		return -- nothing physical to trust (pre-spawn); keep the stored list
-	end
-	record.Backpack = names
-end
-
--- Writes the live backpack into its identity record and moves the physical
--- Tool instances into that identity's isolated holding folder.
-local function storeLiveBackpack(player, session)
-	local record = getRecordForKey(session, session.liveKey)
-	if not record then
-		return
-	end
-
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid:UnequipTools()
-	end
-
-	local tools = collectLiveTools(player)
-	if #tools == 0 and not player.Character then
-		return -- pre-spawn: nothing physical to store; keep the saved names
-	end
-
-	local names, seen = {}, {}
-	for _, tool in ipairs(tools) do
-		if seen[tool.Name] then
-			tool:Destroy() -- tools are keyed by name; duplicates collapse into one
-		else
-			seen[tool.Name] = true
-			table.insert(names, tool.Name)
-			tool.Parent = getHoldingFolder(player, session.liveKey, true)
-		end
-	end
-	record.Backpack = names
-end
-
-local function clearLiveTools(player)
-	for _, tool in ipairs(collectLiveTools(player)) do
-		tool:Destroy()
-	end
-end
-
--- Rebuilds the physical Roblox Backpack for `key` from its isolated holding
--- folder, falling back to the ServerStorage template cache for tools that only
--- exist as saved names (first join of a session, or after death).
-local function restoreBackpack(player, session, key)
-	local record = getRecordForKey(session, key)
-	if not record then
-		return
-	end
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not backpack then
-		return -- no character yet; the CharacterAdded handler retries
-	end
-
-	local present = {}
-	for _, tool in ipairs(collectLiveTools(player)) do
-		present[tool.Name] = true
-	end
-
-	local holding = getHoldingFolder(player, key, false)
-	if holding then
-		for _, tool in ipairs(holding:GetChildren()) do
-			if tool:IsA("Tool") and not present[tool.Name] then
-				present[tool.Name] = true
-				tool.Parent = backpack
-			end
-		end
-	end
-
-	local templates = getToolTemplates()
-	for _, name in ipairs(record.Backpack) do
-		if not present[name] then
-			local template = templates and templates:FindFirstChild(name)
-			if template and template:IsA("Tool") then
-				present[name] = true
-				template:Clone().Parent = backpack
-			else
-				warn(
-					("[IdentityProvider] No template for tool %q in ServerStorage.%s; it cannot be restored"):format(
-						name,
-						Constants.TOOL_TEMPLATE_FOLDER
-					)
-				)
-			end
-		end
-	end
-end
-
--- Humanoid stats -----------------------------------------------------------------
-
-local function applyHumanoidStats(player, config)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-
-	local stats = {}
-	for property, value in pairs(Constants.DEFAULT_HUMANOID_STATS) do
-		stats[property] = value
-	end
-	if config and type(config.Stats) == "table" then
-		for property, value in pairs(config.Stats) do
-			stats[property] = value
-		end
-	end
-
-	for property, value in pairs(stats) do
-		local ok = pcall(function()
-			humanoid[property] = value
-		end)
-		if not ok then
-			warn(("[IdentityProvider] Cannot apply humanoid stat %q"):format(tostring(property)))
-		end
-	end
-	if humanoid.Health > humanoid.MaxHealth then
-		humanoid.Health = humanoid.MaxHealth
-	end
-end
-
--- Stats snapshots ------------------------------------------------------------------
-
-local function buildStats(session)
-	local key = getActiveKey(session)
-	local record, professionName = getRecordForKey(session, key)
-	if not record then
-		key = BASE_KEY
-		record, professionName = getRecordForKey(session, BASE_KEY)
-	end
-	local config = getConfigByName(professionName)
-	local atMax = record.Level >= config.MaxLevel
-	return {
-		Profession = professionName,
-		IsBaseProfession = key == BASE_KEY,
-		UUID = key ~= BASE_KEY and key or nil,
-		Level = record.Level,
-		Exp = record.Exp,
-		ExpRequired = if atMax then nil else getExpRequirement(config, record.Level),
-		MaxLevel = config.MaxLevel,
-	}
-end
-
-local function pushStats(player)
-	local session = sessions[player]
-	if not session then
-		return
-	end
-	Remotes.StatsChanged:FireClient(player, buildStats(session))
-end
-
--- EXP core --------------------------------------------------------------------------
-
-local function grantExp(record, config, amount)
-	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
-		return false
-	end
-	if record.Level >= config.MaxLevel then
-		return false -- MaxLevel is a hard cap; overflow EXP is discarded
-	end
-
-	record.Exp += math.floor(amount)
-	local required = getExpRequirement(config, record.Level)
-	while record.Exp >= required do
-		record.Exp -= required
-		record.Level += 1
-		if record.Level >= config.MaxLevel then
-			record.Exp = 0
-			break
-		end
-		required = getExpRequirement(config, record.Level)
-	end
-	return true
-end
-
--- Backpack switching -----------------------------------------------------------------
+-- Backpack switching -------------------------------------------------------------
 
 local function switchTo(player, session, targetKey)
 	-- 1. Persist the currently live backpack into its identity record.
-	storeLiveBackpack(player, session)
+	Loadout.store(player, session)
 	-- 2. Update the active pointer (nil means the base profession is active).
 	session.data.ActiveIdentityUUID = if targetKey ~= BASE_KEY then targetKey else nil
 	-- 3. Clear whatever physically remains.
-	clearLiveTools(player)
+	Loadout.clear(player)
 	-- 4. Load the target identity's isolated backpack.
 	session.liveKey = targetKey
-	restoreBackpack(player, session, targetKey)
+	Loadout.restore(player, session, targetKey)
 	-- 5. Apply the target profession's stats to the Humanoid.
-	local _, professionName = getRecordForKey(session, targetKey)
-	applyHumanoidStats(player, getConfigByName(professionName))
-end
-
--- Character wiring -------------------------------------------------------------------
-
-local function onCharacterAdded(player, session, character)
-	task.spawn(function()
-		task.wait() -- let StarterPack finish copying its tools into the fresh Backpack
-		if sessions[player] ~= session then
-			return
-		end
-
-		-- Tools handed out by StarterPack belong to the base profession.
-		local base = session.data.BaseProfession
-		local seen = {}
-		for _, name in ipairs(base.Backpack) do
-			seen[name] = true
-		end
-		for _, tool in ipairs(collectLiveTools(player)) do
-			if session.liveKey == BASE_KEY then
-				if not seen[tool.Name] then
-					seen[tool.Name] = true
-					table.insert(base.Backpack, tool.Name)
-				end
-			elseif seen[tool.Name] then
-				tool:Destroy()
-			else
-				seen[tool.Name] = true
-				table.insert(base.Backpack, tool.Name)
-				tool.Parent = getHoldingFolder(player, BASE_KEY, true)
-			end
-		end
-
-		restoreBackpack(player, session, session.liveKey)
-		local _, professionName = getRecordForKey(session, session.liveKey)
-		applyHumanoidStats(player, getConfigByName(professionName))
-
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			-- Snapshot names on death, while the tools still physically exist.
-			humanoid.Died:Connect(function()
-				if sessions[player] == session then
-					snapshotLiveNames(player, session)
-				end
-			end)
-		end
-	end)
+	Loadout.applyStatsForKey(player, session, targetKey)
 end
 
 -- Public API: profession registry ------------------------------------------------------
@@ -449,38 +78,16 @@ end
 	  Stats             table             -- Humanoid properties applied on equip
 ]]
 function IdentityProvider:RegisterProfession(name, config)
-	assert(type(name) == "string" and name ~= "", "RegisterProfession requires a non-empty name")
-	assert(type(config) == "table", "RegisterProfession requires a config table")
-	assert(
-		type(config.MaxLevel) == "number" and config.MaxLevel >= 1,
-		("profession %q must export a numeric MaxLevel"):format(name)
-	)
-
-	if professions[name] then
-		warn(("[IdentityProvider] Profession %q registered twice; keeping the newest config"):format(name))
-	end
-
-	local stored = {}
-	for key, value in pairs(config) do
-		stored[key] = value
-	end
-	stored.Name = name
-	professions[name] = stored
-	return stored
+	return Professions.register(name, config)
 end
 
 function IdentityProvider:GetProfessionConfig(name)
-	local config = professions[name]
-	return if config then deepCopy(config) else nil
+	local config = Professions.get(name)
+	return if config then Util.deepCopy(config) else nil
 end
 
 function IdentityProvider:GetRegisteredProfessions()
-	local names = {}
-	for name in pairs(professions) do
-		table.insert(names, name)
-	end
-	table.sort(names)
-	return names
+	return Professions.names()
 end
 
 -- Public API: core methods ---------------------------------------------------------------
@@ -494,7 +101,7 @@ end
 	Pass uuid = nil to have one generated. Returns the UUID, or nil on failure.
 ]]
 function IdentityProvider:AwardItem(player, uuid, professionArg)
-	local session = getSession(player, "AwardItem")
+	local session = Sessions.getOrWarn(player, "AwardItem")
 	if not session then
 		return nil
 	end
@@ -512,13 +119,13 @@ function IdentityProvider:AwardItem(player, uuid, professionArg)
 	local pool = {}
 	local argType = typeof(professionArg)
 	if argType == "nil" then
-		for name in pairs(professions) do
+		for _, name in ipairs(Professions.names()) do
 			if name ~= Constants.BASE_PROFESSION_NAME then
 				table.insert(pool, name)
 			end
 		end
 	elseif argType == "string" then
-		if professions[professionArg] and professionArg ~= Constants.BASE_PROFESSION_NAME then
+		if Professions.get(professionArg) and professionArg ~= Constants.BASE_PROFESSION_NAME then
 			table.insert(pool, professionArg)
 		else
 			warn(("[IdentityProvider] AwardItem: %q is not a registered awardable profession"):format(professionArg))
@@ -526,7 +133,7 @@ function IdentityProvider:AwardItem(player, uuid, professionArg)
 		end
 	elseif argType == "table" then
 		for _, name in ipairs(professionArg) do
-			if type(name) == "string" and professions[name] and name ~= Constants.BASE_PROFESSION_NAME then
+			if type(name) == "string" and Professions.get(name) and name ~= Constants.BASE_PROFESSION_NAME then
 				table.insert(pool, name)
 			end
 		end
@@ -554,11 +161,11 @@ end
 
 -- Returns a read-only snapshot of the player's ACTIVE profession stats.
 function IdentityProvider:GetStats(player)
-	local session = getSession(player, "GetStats")
+	local session = Sessions.getOrWarn(player, "GetStats")
 	if not session then
 		return nil
 	end
-	return buildStats(session)
+	return ClientSync.buildStats(session)
 end
 
 --[[
@@ -567,10 +174,10 @@ end
 	  2. updates ActiveIdentityUUID,
 	  3. clears the physical Backpack,
 	  4. loads the target identity's isolated Backpack,
-	  5. applies the target class stats to the Humanoid.
+	  5. applies the new class stats to the Humanoid.
 ]]
 function IdentityProvider:Equip(player, uuid)
-	local session = getSession(player, "Equip")
+	local session = Sessions.getOrWarn(player, "Equip")
 	if not session then
 		return false
 	end
@@ -591,7 +198,7 @@ function IdentityProvider:Equip(player, uuid)
 	end
 
 	local previousKey = session.liveKey
-	local _, previousName = getRecordForKey(session, previousKey)
+	local _, previousName = Sessions.getRecordForKey(session, previousKey)
 
 	switchTo(player, session, uuid)
 
@@ -599,13 +206,13 @@ function IdentityProvider:Equip(player, uuid)
 		identityUnequippedEvent:Fire(player, previousKey, previousName)
 	end
 	identityEquippedEvent:Fire(player, uuid, identity.ClassType)
-	pushStats(player)
+	ClientSync.push(player)
 	return true
 end
 
 -- Returns to the base "player" profession (the reverse of Equip).
 function IdentityProvider:Unequip(player)
-	local session = getSession(player, "Unequip")
+	local session = Sessions.getOrWarn(player, "Unequip")
 	if not session then
 		return false
 	end
@@ -615,19 +222,19 @@ function IdentityProvider:Unequip(player)
 		session.data.ActiveIdentityUUID = nil
 		return true -- already on the base profession
 	end
-	local _, previousName = getRecordForKey(session, previousKey)
+	local _, previousName = Sessions.getRecordForKey(session, previousKey)
 
 	switchTo(player, session, BASE_KEY)
 
 	identityUnequippedEvent:Fire(player, previousKey, previousName)
-	pushStats(player)
+	ClientSync.push(player)
 	return true
 end
 
 -- Adds EXP to a specific identity, respecting its profession's MaxLevel.
 -- Returns (changed, newLevel).
 function IdentityProvider:AddExp(player, uuid, amount)
-	local session = getSession(player, "AddExp")
+	local session = Sessions.getOrWarn(player, "AddExp")
 	if not session then
 		return false
 	end
@@ -641,23 +248,23 @@ function IdentityProvider:AddExp(player, uuid, amount)
 		return false
 	end
 
-	local changed = grantExp(identity, getConfigByName(identity.ClassType), amount)
+	local changed = Professions.grantExp(identity, Professions.getOrFallback(identity.ClassType), amount)
 	if changed and session.data.ActiveIdentityUUID == uuid then
-		pushStats(player)
+		ClientSync.push(player)
 	end
 	return changed, identity.Level
 end
 
 -- Adds EXP to the base "player" profession. Returns (changed, newLevel).
 function IdentityProvider:AddBaseExp(player, amount)
-	local session = getSession(player, "AddBaseExp")
+	local session = Sessions.getOrWarn(player, "AddBaseExp")
 	if not session then
 		return false
 	end
 	local base = session.data.BaseProfession
-	local changed = grantExp(base, getConfigByName(Constants.BASE_PROFESSION_NAME), amount)
+	local changed = Professions.grantExp(base, Professions.getOrFallback(Constants.BASE_PROFESSION_NAME), amount)
 	if changed and session.data.ActiveIdentityUUID == nil then
-		pushStats(player)
+		ClientSync.push(player)
 	end
 	return changed, base.Level
 end
@@ -666,7 +273,7 @@ end
 
 -- Returns a deep copy of one identity's data, or nil when it does not exist.
 function IdentityProvider:GetIdentityData(player, uuid)
-	local session = getSession(player, "GetIdentityData")
+	local session = Sessions.getOrWarn(player, "GetIdentityData")
 	if not session then
 		return nil
 	end
@@ -674,7 +281,7 @@ function IdentityProvider:GetIdentityData(player, uuid)
 		return nil
 	end
 	local identity = session.data.IdentityData[uuid]
-	return if identity then deepCopy(identity) else nil
+	return if identity then Util.deepCopy(identity) else nil
 end
 
 --[[
@@ -684,7 +291,7 @@ end
 	or nil when nothing was removed.
 ]]
 function IdentityProvider:RemoveIdentityData(player, uuid)
-	local session = getSession(player, "RemoveIdentityData")
+	local session = Sessions.getOrWarn(player, "RemoveIdentityData")
 	if not session then
 		return nil
 	end
@@ -700,7 +307,7 @@ function IdentityProvider:RemoveIdentityData(player, uuid)
 		self:Unequip(player)
 	end
 
-	local removed = deepCopy(identity)
+	local removed = Util.deepCopy(identity)
 	session.data.IdentityData[uuid] = nil
 
 	local inventory = session.data.BaseProfession.Inventory
@@ -710,11 +317,7 @@ function IdentityProvider:RemoveIdentityData(player, uuid)
 		end
 	end
 
-	local holding = getHoldingFolder(player, uuid, false)
-	if holding then
-		holding:Destroy()
-	end
-
+	Loadout.destroyHolding(player, uuid)
 	return removed
 end
 
@@ -724,7 +327,7 @@ end
 	Returns true on success.
 ]]
 function IdentityProvider:AddIdentityData(player, uuid, data)
-	local session = getSession(player, "AddIdentityData")
+	local session = Sessions.getOrWarn(player, "AddIdentityData")
 	if not session then
 		return false
 	end
@@ -745,7 +348,7 @@ function IdentityProvider:AddIdentityData(player, uuid, data)
 		return false
 	end
 
-	local config = getConfigByName(data.ClassType)
+	local config = Professions.getOrFallback(data.ClassType)
 	local backpack, seen = {}, {}
 	if type(data.Backpack) == "table" then
 		for _, name in ipairs(data.Backpack) do
@@ -774,11 +377,11 @@ end
 	The blacklist always wins over the whitelist. Returns a boolean.
 ]]
 function IdentityProvider:IsProfessionAllowed(player, whitelist, blacklist)
-	local session = getSession(player, "IsProfessionAllowed")
+	local session = Sessions.getOrWarn(player, "IsProfessionAllowed")
 	if not session then
 		return false -- zero-trust: no loaded data means no access
 	end
-	local active = getActiveProfessionName(session)
+	local active = Sessions.getActiveProfessionName(session)
 
 	if type(blacklist) == "table" then
 		for _, name in ipairs(blacklist) do
@@ -807,9 +410,9 @@ end
 	ActiveIdentityUUID by calling Equip.
 ]]
 function IdentityProvider:InitSession(player, data)
-	assert(isPlayer(player), "InitSession requires a Player")
+	assert(Util.isPlayer(player), "InitSession requires a Player")
 	assert(type(data) == "table", "InitSession requires the loaded data table")
-	if sessions[player] then
+	if Sessions.get(player) then
 		warn(("[IdentityProvider] %s already has an active session"):format(player.Name))
 		return
 	end
@@ -826,23 +429,18 @@ function IdentityProvider:InitSession(player, data)
 		data.ActiveIdentityUUID = nil
 	end
 
-	local session = {
-		data = data,
-		liveKey = BASE_KEY,
-		connections = {},
-	}
-	sessions[player] = session
+	local session = Sessions.create(player, data)
 
 	table.insert(
 		session.connections,
 		player.CharacterAdded:Connect(function(character)
-			onCharacterAdded(player, session, character)
+			Loadout.onCharacterSpawned(player, session, character)
 		end)
 	)
 	if player.Character then
-		onCharacterAdded(player, session, player.Character)
+		Loadout.onCharacterSpawned(player, session, player.Character)
 	end
-	pushStats(player)
+	ClientSync.push(player)
 end
 
 --[[
@@ -851,28 +449,18 @@ end
 	use this to flush pending bulk updates such as passive EXP.
 ]]
 function IdentityProvider:RegisterSaveHook(hook)
-	assert(type(hook) == "function", "RegisterSaveHook requires a function")
-	table.insert(saveHooks, hook)
-end
-
-local function runSaveHooks(player)
-	for _, hook in ipairs(saveHooks) do
-		local ok, err = pcall(hook, player)
-		if not ok then
-			warn(("[IdentityProvider] Save hook failed for %s: %s"):format(player.Name, tostring(err)))
-		end
-	end
+	Sessions.registerSaveHook(hook)
 end
 
 -- Returns a deep copy of the player's data, safe to hand to DataStore code.
 function IdentityProvider:GetSaveData(player)
-	local session = getSession(player, "GetSaveData")
+	local session = Sessions.getOrWarn(player, "GetSaveData")
 	if not session then
 		return nil
 	end
-	runSaveHooks(player)
-	snapshotLiveNames(player, session)
-	return deepCopy(session.data)
+	Sessions.runSaveHooks(player)
+	Loadout.snapshotNames(player, session)
+	return Util.deepCopy(session.data)
 end
 
 --[[
@@ -881,48 +469,16 @@ end
 	PlayerRemoving and on server shutdown.
 ]]
 function IdentityProvider:EndSession(player)
-	local session = sessions[player]
+	local session = Sessions.get(player)
 	if not session then
 		return nil
 	end
-	runSaveHooks(player)
-	snapshotLiveNames(player, session)
+	Sessions.runSaveHooks(player)
+	Loadout.snapshotNames(player, session)
 
-	for _, connection in ipairs(session.connections) do
-		connection:Disconnect()
-	end
-	sessions[player] = nil
-	statsCooldown[player] = nil
-
-	local root = getBackpackRoot(false)
-	local playerFolder = root and root:FindFirstChild(tostring(player.UserId))
-	if playerFolder then
-		playerFolder:Destroy()
-	end
-
-	return deepCopy(session.data)
+	Sessions.destroy(player)
+	Loadout.destroyAll(player)
+	return Util.deepCopy(session.data)
 end
-
--- Zero-trust remote surface: clients can only READ their own stats, rate
--- limited. Every mutation happens through server-side systems.
-Remotes.RequestStats.OnServerInvoke = function(player)
-	if not isPlayer(player) then
-		return nil
-	end
-	local now = os.clock()
-	local last = statsCooldown[player]
-	if last and (now - last) < Constants.REQUEST_STATS_COOLDOWN then
-		return nil
-	end
-	statsCooldown[player] = now
-	local session = sessions[player]
-	return if session then buildStats(session) else nil
-end
-
--- EndSession covers normal teardown; this covers players who leave without
--- ever getting a session (for example after a failed data load).
-Players.PlayerRemoving:Connect(function(player)
-	statsCooldown[player] = nil
-end)
 
 return IdentityProvider
