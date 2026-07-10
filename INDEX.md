@@ -43,9 +43,22 @@ none of it replicates to clients.
 
 | Path | Description |
 | --- | --- |
-| `src/server/IdentityProvider.lua` | The Central API ModuleScript. ALL systems must require and use this |
+| `src/server/IdentityProvider.lua` | The Central API ModuleScript (public facade). ALL systems must require and use this |
 | `src/server/DataStoreManager.lua` | Schema defaults, data reconciliation, and retrying DataStore wrapper |
 | `src/server/PlayerSession.server.lua` | `PlayerAdded`/`PlayerRemoving` lifecycle, session resume, autosave, shutdown saves |
+
+#### `src/server/internal/` — implementation modules behind the facade
+
+Focused single-concern modules. Internal: only the Identity package itself
+may require them; external systems always go through `IdentityProvider`.
+
+| Path | Description |
+| --- | --- |
+| `src/server/internal/Professions.lua` | Profession registry, EXP requirements, and level-up math |
+| `src/server/internal/Sessions.lua` | Per-player session state, record lookup, and pre-save hooks |
+| `src/server/internal/Loadout.lua` | Physical backpack, isolated holding folders, humanoid stats, spawn handling |
+| `src/server/internal/ClientSync.lua` | Read-only stat snapshots and the client remote surface |
+| `src/server/internal/Util.lua` | Generic helpers (deep copy, player type check) |
 
 #### `src/server/exp/` — shared EXP gain building blocks
 
