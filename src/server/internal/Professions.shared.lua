@@ -9,7 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local Professions = {}
 

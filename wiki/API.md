@@ -1,6 +1,6 @@
 # Central API -- `IdentityProvider`
 
-`src/server/IdentityProvider.lua` is the Central API of the Identity package.
+`src/server/IdentityProvider.shared.lua` is the Central API of the Identity package.
 **ALL systems MUST require and use this module** -- profession scripts, EXP
 systems, and external packages (Trade, Admin, ...) never touch identity data
 directly.
@@ -9,9 +9,12 @@ The module is **server-only**: requiring it from a client errors immediately.
 
 ```lua
 local IdentityProvider = require(
-	game:GetService("ServerScriptService").Packages.Identity.IdentityProvider
+	game:GetService("ServerScriptService").Packages.Identity["IdentityProvider.shared"]
 )
 ```
+
+Note the bracket indexing: ModuleScript files carry the `.shared.lua` role
+suffix, so the instance Rojo builds is named `IdentityProvider.shared`.
 
 Unless stated otherwise, every method validates its arguments, warns and
 returns `nil`/`false` on bad input instead of throwing, and only ever hands

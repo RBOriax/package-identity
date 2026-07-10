@@ -1,6 +1,6 @@
 # Identity Package
 
-**Version:** 0.1.3
+**Version:** 0.2.0
 
 A highly secure Identity/Class system package for Roblox, built on a strict
 **Zero-Trust architecture**. Players collect identities (classes) as UUID
@@ -29,7 +29,7 @@ packages (Trade, Admin, ...) all talk to it and never to each other's data.
 - `src/shared/` -- shared constants
 - `src/server/` -- core logic, DataStores, and security checks
 - `src/server/exp/` -- shared EXP gain event modules (Walk, Kill)
-- `src/server/IdentityProvider.lua` -- the Central API ModuleScript
+- `src/server/IdentityProvider.shared.lua` -- the Central API ModuleScript
 - `src/server/profession/` -- logic and configuration for each profession
 
 ## Getting started

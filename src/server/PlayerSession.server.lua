@@ -15,11 +15,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local IdentityProvider = require(script.Parent:WaitForChild("IdentityProvider"))
-local DataStoreManager = require(script.Parent:WaitForChild("DataStoreManager"))
+local IdentityProvider = require(script.Parent:WaitForChild("IdentityProvider.shared"))
+local DataStoreManager = require(script.Parent:WaitForChild("DataStoreManager.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local canSave = {} -- [Player] = false when this session must never write to the store
 local savingLocks = {} -- [userId] = true while a save for that key is in flight

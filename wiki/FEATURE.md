@@ -29,7 +29,7 @@ Reusable building blocks for profession files. They monitor gameplay and
 fire callbacks -- **they never add EXP themselves**; each profession decides
 what a trigger is worth.
 
-### `Walk.lua`
+### `Walk.shared.lua`
 
 ```lua
 local handle = Walk.Track(player, studsPerTrigger, callback)
@@ -42,7 +42,7 @@ gating: only grounded, deliberate movement counts, and any single-step
 distance beyond `WalkSpeed * dt * 3` (teleports, physics glitches, CFrame
 exploits) is discarded.
 
-### `Kill.lua`
+### `Kill.shared.lua`
 
 ```lua
 Kill.Tag(victimHumanoid, killerPlayer) -- call from weapon code on damage

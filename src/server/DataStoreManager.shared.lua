@@ -18,10 +18,10 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "DataStoreManager is server-only")
 
-local Util = require(script.Parent:WaitForChild("internal"):WaitForChild("Util"))
+local Util = require(script.Parent:WaitForChild("internal"):WaitForChild("Util.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local DataStoreManager = {}
 

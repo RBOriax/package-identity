@@ -10,11 +10,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Professions = require(script.Parent:WaitForChild("Professions"))
-local Sessions = require(script.Parent:WaitForChild("Sessions"))
+local Professions = require(script.Parent:WaitForChild("Professions.shared"))
+local Sessions = require(script.Parent:WaitForChild("Sessions.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Constants = require(sharedRoot:WaitForChild("Constants"))
+local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 
 local Loadout = {}
 

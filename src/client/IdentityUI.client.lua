@@ -11,7 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
-local Remotes = require(sharedRoot:WaitForChild("Remotes"))
+local Remotes = require(sharedRoot:WaitForChild("Remotes.shared"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
