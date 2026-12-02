@@ -18,10 +18,10 @@ packages (Trade, Admin, ...) all talk to it and never to each other's data.
 | Document | Contents |
 | --- | --- |
 | [INDEX.md](INDEX.md) | Structured index of every file and directory in the package |
-| [wiki/API.md](wiki/API.md) | The Central API: every `IdentityProvider` method, with examples |
-| [wiki/STORAGE.md](wiki/STORAGE.md) | DataStore schema and the isolated backpack mechanics |
-| [wiki/FEATURE.md](wiki/FEATURE.md) | Features: passive EXP, shared EXP events, and overloading |
-| [wiki/SECURITY.md](wiki/SECURITY.md) | Player-action threat model, guarantees, and residual risks |
+| [wiki/information/api.md](wiki/information/api.md) | The Central API: every `IdentityProvider` method, with examples |
+| [wiki/information/storage.md](wiki/information/storage.md) | DataStore schema and the isolated backpack mechanics |
+| [wiki/information/feature.md](wiki/information/feature.md) | Features: passive EXP, shared EXP events, and overloading |
+| [wiki/information/security.md](wiki/information/security.md) | Player-action threat model, guarantees, and residual risks |
 
 ## Layout at a glance
 
