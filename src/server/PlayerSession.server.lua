@@ -24,12 +24,17 @@ local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
 local canSave = {} -- [Player] = false when this session must never write to the store
 local savingLocks = {} -- [userId] = true while a save for that key is in flight
 
--- All writes go through here so saves for one player never overlap and
--- always land in the order they were requested.
-local function lockedSave(userId, data)
+-- Yields until no save for this user is in flight.
+local function waitForSaveLock(userId)
 	while savingLocks[userId] do
 		task.wait(0.1)
 	end
+end
+
+-- All writes go through here so saves for one player never overlap and
+-- always land in the order they were requested.
+local function lockedSave(userId, data)
+	waitForSaveLock(userId)
 	savingLocks[userId] = true
 	DataStoreManager.save(userId, data)
 	savingLocks[userId] = nil
@@ -40,9 +45,7 @@ local function onPlayerAdded(player)
 	-- Anti-dupe: a final save from this player's previous visit may still be
 	-- in flight (fast rejoin). Loading before it lands would hand the player
 	-- stale data and roll back -- or duplicate -- their progress.
-	while savingLocks[userId] do
-		task.wait(0.1)
-	end
+	waitForSaveLock(userId)
 	if player.Parent == nil then
 		return
 	end
