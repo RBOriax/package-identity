@@ -10,15 +10,16 @@ and every decision is made and validated on the server -- the client only
 draws the UI.
 
 Everything in the package flows through one Central API: the
-`IdentityProvider` ModuleScript. Professions, EXP systems, and external
-packages (Trade, Admin, ...) all talk to it and never to each other's data.
+`IdentityAPI` ModuleScript (`IdentityProvider` is kept as a forwarder to it).
+Professions, EXP systems, and external packages (Trade, Admin, ...) all talk
+to it and never to each other's data.
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
 | [INDEX.md](INDEX.md) | Structured index of every file and directory in the package |
-| [wiki/information/api.md](wiki/information/api.md) | The Central API: every `IdentityProvider` method, with examples |
+| [wiki/information/api.md](wiki/information/api.md) | The Central API: every `IdentityAPI` method, with examples |
 | [wiki/information/storage.md](wiki/information/storage.md) | DataStore schema and the isolated backpack mechanics |
 | [wiki/information/feature.md](wiki/information/feature.md) | Features: passive EXP, shared EXP events, and overloading |
 | [wiki/information/security.md](wiki/information/security.md) | Player-action threat model, guarantees, and residual risks |
@@ -29,7 +30,8 @@ packages (Trade, Admin, ...) all talk to it and never to each other's data.
 - `src/shared/` -- shared constants
 - `src/server/` -- core logic, DataStores, and security checks
 - `src/server/exp/` -- shared EXP gain event modules (Walk, Kill)
-- `src/server/IdentityProvider.shared.lua` -- the Central API ModuleScript
+- `src/server/IdentityAPI.shared.lua` -- the Central API ModuleScript
+- `src/server/IdentityProvider.shared.lua` -- legacy name; forwards to `IdentityAPI`
 - `src/server/profession/` -- logic and configuration for each profession
 
 ## Getting started

@@ -1,10 +1,10 @@
 --[[
 	IdentityAPI.shared.lua
 
-	Central API for the Identity package and its single public entry point. Every system that touches identity
-	data -- profession scripts, EXP modules, and external packages such as
-	Trade or Admin tools -- MUST require this module and go through its
-	methods. Nothing else may read or mutate identity data directly.
+	Central API for the Identity package and its single public entry point.
+	Every system that touches identity data -- profession scripts, EXP
+	modules, and external packages such as Trade or Admin tools -- MUST
+	require this module and go through its methods. Nothing else may read or mutate identity data directly.
 
 	The implementation lives in the focused modules under ./internal:
 	  Professions  registry, EXP requirements, level-up math
