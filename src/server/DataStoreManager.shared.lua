@@ -56,6 +56,16 @@ function DataStoreManager.getDefaultData()
 	}
 end
 
+-- Any stored level as a whole number of at least 1 (default 1).
+local function sanitizeLevel(value: any): number
+	return math.max(math.floor(tonumber(value) or 1), 1)
+end
+
+-- Any stored EXP as a whole number of at least 0 (default 0).
+local function sanitizeExp(value: any): number
+	return math.max(math.floor(tonumber(value) or 0), 0)
+end
+
 -- Zero-trust reconciliation: whatever comes back from the DataStore is forced
 -- into the schema; corrupt or foreign values are dropped, missing fields get
 -- their defaults, and the Inventory is resynchronized with IdentityData.
@@ -66,8 +76,8 @@ function DataStoreManager.reconcile(data)
 	end
 
 	local base = if type(data.BaseProfession) == "table" then data.BaseProfession else {}
-	clean.BaseProfession.Level = math.max(math.floor(tonumber(base.Level) or 1), 1)
-	clean.BaseProfession.Exp = math.max(math.floor(tonumber(base.Exp) or 0), 0)
+	clean.BaseProfession.Level = sanitizeLevel(base.Level)
+	clean.BaseProfession.Exp = sanitizeExp(base.Exp)
 	clean.BaseProfession.Backpack = Util.sanitizeNameList(base.Backpack)
 
 	if type(data.IdentityData) == "table" then
@@ -81,8 +91,8 @@ function DataStoreManager.reconcile(data)
 			then
 				clean.IdentityData[uuid] = {
 					ClassType = identity.ClassType,
-					Level = math.max(math.floor(tonumber(identity.Level) or 1), 1),
-					Exp = math.max(math.floor(tonumber(identity.Exp) or 0), 0),
+					Level = sanitizeLevel(identity.Level),
+					Exp = sanitizeExp(identity.Exp),
 					Backpack = Util.sanitizeNameList(identity.Backpack),
 				}
 			end
