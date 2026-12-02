@@ -64,3 +64,8 @@ rules, so every package is mapped, documented, and structured the same way.
 - Added at the owner's request after this record was written; the task list above is updated at release.
 - Landed: `AGENTS.md` created to describe only this package: what it is, its layout, its central API, and its own coding standards. Generic Git, commit, and indexing rules that come from outside this repository are gone.
 - Next task depends on: `AGENTS.md` pointing at `.agents/index/root-index.md`, which the index task creates.
+
+### Task 5 — docs/index-tree
+
+- Landed: `root-index.md`, `project-index.md`, `project-src-index.md`, `project-src-server-index.md`, `project-wiki-index.md`, `memory-index.md` under `.agents/index/`; every `INDEX.md` deleted.
+- Next task depends on: `project-wiki-logs-index.md`, which the release adds its row to.
