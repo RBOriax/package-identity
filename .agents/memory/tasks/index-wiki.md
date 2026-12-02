@@ -42,3 +42,19 @@ rules, so every package is mapped, documented, and structured the same way.
 - Landed: `wiki/API.md` → `wiki/information/api.md`, `wiki/FEATURE.md` → `wiki/information/feature.md`, `wiki/SECURITY.md` → `wiki/information/security.md`, `wiki/STORAGE.md` → `wiki/information/storage.md`, `wiki/information/installation.md`; links updated.
 - Left: the refactor, the index tree, and the release.
 - Next task depends on: the `wiki/information/` paths, which the index lists.
+
+### Task 3 — refactor/code-structure
+
+- Landed:
+  - Audit: `.agents/memory/decisions/code-audit.md` (summary, current and target structure, steps, examples, not changing).
+  - Central API: `src/server/IdentityAPI.shared.lua` holds the public facade with typed signatures and exported types; `src/server/IdentityProvider.shared.lua` is now a thin forwarder that returns it.
+  - Internal server callers (`PlayerSession.server.lua`, `profession/Player.server.lua`, `profession/Walker.server.lua`) require `IdentityAPI.shared`.
+  - `AwardItem`: candidate normalization and awardable filtering extracted into pure functions.
+  - `AddIdentityData`: schema sanitizing extracted into a pure function.
+  - `IsProfessionAllowed`: whitelist/blacklist rule extracted into a pure function.
+  - `DataStoreManager.reconcile`: level and EXP clamp given one home.
+  - `Loadout.applyStats`: stat merging extracted; `Loadout.onCharacterSpawned`: StarterPack absorption extracted.
+  - `PlayerSession`: the save-lock wait given one home.
+  - Docs: `wiki/information/api.md` and `README.md` name `IdentityAPI` as the entry point.
+- Left: audit steps 10 to 14 (split `Loadout`, split `Util`, move the `RequestStats` handler out of `ClientSync`, one home for the shared-root require path, one tool-name de-duplication helper); `[IdentityProvider]` log prefixes kept; other wiki pages still use `IdentityProvider` in examples, which stays correct through the forwarder.
+- Next task depends on: the new file `src/server/IdentityAPI.shared.lua`, the forwarder `src/server/IdentityProvider.shared.lua`, and the audit `.agents/memory/decisions/code-audit.md`, which the index lists.

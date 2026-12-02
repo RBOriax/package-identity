@@ -2,8 +2,8 @@
 	Professions.lua
 
 	Internal profession registry: configurations, EXP requirements, and the
-	level-up math. Internal: only IdentityProvider may require this module;
-	profession scripts go through IdentityProvider:RegisterProfession.
+	level-up math. Internal: only IdentityAPI may require this module;
+	profession scripts go through IdentityAPI:RegisterProfession.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

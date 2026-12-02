@@ -1,6 +1,6 @@
-# Central API -- `IdentityProvider`
+# Central API -- `IdentityAPI`
 
-`src/server/IdentityProvider.shared.lua` is the Central API of the Identity package.
+`src/server/IdentityAPI.shared.lua` is the Central API of the Identity package.
 **ALL systems MUST require and use this module** -- profession scripts, EXP
 systems, and external packages (Trade, Admin, ...) never touch identity data
 directly.
@@ -8,13 +8,21 @@ directly.
 The module is **server-only**: requiring it from a client errors immediately.
 
 ```lua
-local IdentityProvider = require(
-	game:GetService("ServerScriptService").Packages.Identity["IdentityProvider.shared"]
+local IdentityAPI = require(
+	game:GetService("ServerScriptService").Packages.Identity["IdentityAPI.shared"]
 )
 ```
 
 Note the bracket indexing: ModuleScript files carry the `.shared.lua` role
-suffix, so the instance Rojo builds is named `IdentityProvider.shared`.
+suffix, so the instance Rojo builds is named `IdentityAPI.shared`.
+
+`src/server/IdentityProvider.shared.lua` is the module's former name and is
+kept as a thin forwarder: it returns this same module, so existing
+`require(...["IdentityProvider.shared"])` calls keep working with the same
+methods, signals, and state. New code should require `IdentityAPI.shared`.
+
+The module exports Luau types for its signatures: `ProfessionArg`,
+`ProfessionConfig`, `IdentityRecord`, `SaveData`, and `Stats`.
 
 Unless stated otherwise, every method validates its arguments, warns and
 returns `nil`/`false` on bad input instead of throwing, and only ever hands
@@ -24,7 +32,7 @@ out **deep copies** of stored data.
 
 ## Core methods
 
-### `IdentityProvider:AwardItem(player, uuid, [professionArg]) → string?`
+### `IdentityAPI:AwardItem(player, uuid, [professionArg]) → string?`
 
 Creates a new identity item and saves its UUID into the base `"player"`
 profession's internal inventory. Returns the UUID, or `nil` on failure.
@@ -42,12 +50,12 @@ The base `"player"` profession is never awardable: it cannot be traded and
 has no UUID item of its own.
 
 ```lua
-local anyUuid = IdentityProvider:AwardItem(player)                     -- random of all
-local walker = IdentityProvider:AwardItem(player, nil, "Walker")       -- specific
-local choice = IdentityProvider:AwardItem(player, nil, {"Walker", "Miner"}) -- from list
+local anyUuid = IdentityAPI:AwardItem(player)                     -- random of all
+local walker = IdentityAPI:AwardItem(player, nil, "Walker")       -- specific
+local choice = IdentityAPI:AwardItem(player, nil, {"Walker", "Miner"}) -- from list
 ```
 
-### `IdentityProvider:GetStats(player) → table?`
+### `IdentityAPI:GetStats(player) → table?`
 
 Returns a read-only snapshot of the player's **active** profession:
 
@@ -63,7 +71,7 @@ Returns a read-only snapshot of the player's **active** profession:
 }
 ```
 
-### `IdentityProvider:Equip(player, uuid) → boolean`
+### `IdentityAPI:Equip(player, uuid) → boolean`
 
 Equips an owned identity and performs the isolated backpack swap:
 
@@ -77,20 +85,20 @@ Equips an owned identity and performs the isolated backpack swap:
 Fires `IdentityUnequipped` for the previously active identity (if any),
 then `IdentityEquipped` for the new one.
 
-### `IdentityProvider:Unequip(player) → boolean`
+### `IdentityAPI:Unequip(player) → boolean`
 
 The reverse of `Equip`: saves the active identity's backpack, sets
 `ActiveIdentityUUID = nil`, loads `BaseProfession.Backpack`, and restores the
 base humanoid stats. Fires `IdentityUnequipped`.
 
-### `IdentityProvider:AddExp(player, uuid, amount) → boolean, number?`
+### `IdentityAPI:AddExp(player, uuid, amount) → boolean, number?`
 
 Adds EXP to a specific identity. Level-ups follow the profession's
 registered requirement (`ExpPerLevel` or `GetExpRequirement`), and the
 profession's **`MaxLevel` is a hard cap** -- EXP past the cap is discarded.
 Returns `(changed, newLevel)`.
 
-### `IdentityProvider:AddBaseExp(player, amount) → boolean, number?`
+### `IdentityAPI:AddBaseExp(player, amount) → boolean, number?`
 
 Same as `AddExp` but targets the base `"player"` profession (used by the
 passive EXP system). Returns `(changed, newLevel)`.
@@ -99,13 +107,13 @@ passive EXP system). Returns `(changed, newLevel)`.
 
 ## External package integrations (Trade / Admin)
 
-### `IdentityProvider:GetIdentityData(player, uuid) → table?`
+### `IdentityAPI:GetIdentityData(player, uuid) → table?`
 
 Returns a **deep copy** of the identity's data
 (`{ClassType, Level, Exp, Backpack}`), or `nil` when the player does not own
 that UUID. Mutating the copy never affects stored data.
 
-### `IdentityProvider:RemoveIdentityData(player, uuid) → table?`
+### `IdentityAPI:RemoveIdentityData(player, uuid) → table?`
 
 Safely removes the identity from the player's inventory and data table:
 
@@ -114,7 +122,7 @@ Safely removes the identity from the player's inventory and data table:
 - Destroys the identity's isolated holding folder.
 - Returns a deep copy of the removed data (or `nil` if nothing was removed).
 
-### `IdentityProvider:AddIdentityData(player, uuid, data) → boolean`
+### `IdentityAPI:AddIdentityData(player, uuid, data) → boolean`
 
 Injects existing identity data into the player. The data is sanitized
 against the schema first (level clamped to the profession's `MaxLevel`,
@@ -124,10 +132,10 @@ is already owned or when `data.ClassType` is missing or `"player"`.
 A complete trade looks like:
 
 ```lua
-local moved = IdentityProvider:RemoveIdentityData(seller, uuid)
+local moved = IdentityAPI:RemoveIdentityData(seller, uuid)
 if moved then
-	if not IdentityProvider:AddIdentityData(buyer, uuid, moved) then
-		IdentityProvider:AddIdentityData(seller, uuid, moved) -- roll back
+	if not IdentityAPI:AddIdentityData(buyer, uuid, moved) then
+		IdentityAPI:AddIdentityData(seller, uuid, moved) -- roll back
 	end
 end
 ```
@@ -136,7 +144,7 @@ end
 
 ## Security & access control
 
-### `IdentityProvider:IsProfessionAllowed(player, whitelist, blacklist) → boolean`
+### `IdentityAPI:IsProfessionAllowed(player, whitelist, blacklist) → boolean`
 
 Checks the player's **active** profession (`"player"` when nothing is
 equipped) against an optional whitelist and blacklist (Lua tables of
@@ -149,7 +157,7 @@ profession names). Rules:
 
 ```lua
 -- A door only Walkers and Miners may open, never the base profession:
-if IdentityProvider:IsProfessionAllowed(player, {"Walker", "Miner"}, {"player"}) then
+if IdentityAPI:IsProfessionAllowed(player, {"Walker", "Miner"}, {"player"}) then
 	openDoor()
 end
 ```
@@ -158,13 +166,13 @@ end
 
 ## Profession registration
 
-### `IdentityProvider:RegisterProfession(name, config) → table`
+### `IdentityAPI:RegisterProfession(name, config) → table`
 
 Every file in `src/server/profession/` MUST register its configuration.
 `MaxLevel` is required; `AddExp`/`AddBaseExp` respect it.
 
 ```lua
-IdentityProvider:RegisterProfession("Walker", {
+IdentityAPI:RegisterProfession("Walker", {
 	MaxLevel = 30,             -- required, hard cap
 	ExpPerLevel = 10,          -- flat requirement per level
 	-- GetExpRequirement = function(level) return level * 10 end, -- dynamic alternative
@@ -172,11 +180,11 @@ IdentityProvider:RegisterProfession("Walker", {
 })
 ```
 
-### `IdentityProvider:GetProfessionConfig(name) → table?`
+### `IdentityAPI:GetProfessionConfig(name) → table?`
 
 Deep copy of a registered config, or `nil`.
 
-### `IdentityProvider:GetRegisteredProfessions() → {string}`
+### `IdentityAPI:GetRegisteredProfessions() → {string}`
 
 Sorted list of every registered profession name (including `"player"`).
 
@@ -186,13 +194,13 @@ Sorted list of every registered profession name (including `"player"`).
 
 | Signal | Fired with | When |
 | --- | --- | --- |
-| `IdentityProvider.IdentityEquipped` | `(player, uuid, classType)` | After an identity becomes active |
-| `IdentityProvider.IdentityUnequipped` | `(player, uuid, classType)` | After an identity stops being active (unequip, switch, removal) |
+| `IdentityAPI.IdentityEquipped` | `(player, uuid, classType)` | After an identity becomes active |
+| `IdentityAPI.IdentityUnequipped` | `(player, uuid, classType)` | After an identity stops being active (unequip, switch, removal) |
 
 Profession scripts use these to start/stop their monitors:
 
 ```lua
-IdentityProvider.IdentityEquipped:Connect(function(player, uuid, classType)
+IdentityAPI.IdentityEquipped:Connect(function(player, uuid, classType)
 	if classType == "Walker" then
 		-- start tracking...
 	end

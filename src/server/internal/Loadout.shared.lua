@@ -3,7 +3,7 @@
 
 	Internal physical-state manager: the live Roblox Backpack, the isolated
 	per-identity holding folders in ServerStorage, the tool template cache,
-	and the Humanoid stats. Internal: only IdentityProvider may require this
+	and the Humanoid stats. Internal: only IdentityAPI may require this
 	module.
 ]]
 
@@ -192,13 +192,8 @@ end
 
 -- Humanoid stats --------------------------------------------------------------------
 
-function Loadout.applyStats(player, config)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-
+-- The default humanoid stats overlaid with the profession's own Stats.
+local function mergeStats(config): { [string]: any }
 	local stats = {}
 	for property, value in pairs(Constants.DEFAULT_HUMANOID_STATS) do
 		stats[property] = value
@@ -208,8 +203,17 @@ function Loadout.applyStats(player, config)
 			stats[property] = value
 		end
 	end
+	return stats
+end
 
-	for property, value in pairs(stats) do
+function Loadout.applyStats(player, config)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+
+	for property, value in pairs(mergeStats(config)) do
 		local ok = pcall(function()
 			humanoid[property] = value
 		end)
@@ -229,6 +233,29 @@ end
 
 -- Character spawns --------------------------------------------------------------------
 
+-- Tools handed out by StarterPack belong to the base profession: merge
+-- their names into its list and, when another identity is live, park
+-- the instances in the base holding folder (duplicates are destroyed).
+local function absorbStarterPackTools(player, session)
+	local base = session.data.BaseProfession
+	local seen = {}
+	for _, name in ipairs(base.Backpack) do
+		seen[name] = true
+	end
+	for _, tool in ipairs(Loadout.collectLiveTools(player)) do
+		local baseIsLive = session.liveKey == Sessions.BASE_KEY
+		if not seen[tool.Name] then
+			seen[tool.Name] = true
+			table.insert(base.Backpack, tool.Name)
+			if not baseIsLive then
+				tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
+			end
+		elseif not baseIsLive then
+			tool:Destroy()
+		end
+	end
+end
+
 -- Absorbs StarterPack tools into the base profession, restores the live
 -- identity's backpack, reapplies stats, and arms the on-death name snapshot.
 function Loadout.onCharacterSpawned(player, session, character)
@@ -238,26 +265,7 @@ function Loadout.onCharacterSpawned(player, session, character)
 			return
 		end
 
-		-- Tools handed out by StarterPack belong to the base profession: merge
-		-- their names into its list and, when another identity is live, park
-		-- the instances in the base holding folder (duplicates are destroyed).
-		local base = session.data.BaseProfession
-		local seen = {}
-		for _, name in ipairs(base.Backpack) do
-			seen[name] = true
-		end
-		for _, tool in ipairs(Loadout.collectLiveTools(player)) do
-			local baseIsLive = session.liveKey == Sessions.BASE_KEY
-			if not seen[tool.Name] then
-				seen[tool.Name] = true
-				table.insert(base.Backpack, tool.Name)
-				if not baseIsLive then
-					tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
-				end
-			elseif not baseIsLive then
-				tool:Destroy()
-			end
-		end
+		absorbStarterPackTools(player, session)
 
 		Loadout.restore(player, session, session.liveKey)
 		Loadout.applyStatsForKey(player, session, session.liveKey)
