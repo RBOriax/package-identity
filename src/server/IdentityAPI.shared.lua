@@ -114,6 +114,35 @@ local function switchTo(player, session, targetKey)
 	Loadout.applyStatsForKey(player, session, targetKey)
 end
 
+-- Award selection -----------------------------------------------------------------
+
+-- Normalizes AwardItem's overloaded profession argument into a candidate
+-- list: nil means every registered profession. Returns nil for any other
+-- argument type.
+local function toAwardCandidates(professionArg: ProfessionArg?): { any }?
+	if professionArg == nil then
+		return Professions.names()
+	elseif type(professionArg) == "string" then
+		return { professionArg }
+	elseif type(professionArg) == "table" then
+		return professionArg
+	end
+	return nil
+end
+
+-- Keeps only registered, awardable profession names, sorted so the random
+-- pick does not depend on the caller's order.
+local function toAwardablePool(candidates: { any }): { string }
+	local pool = {}
+	for _, name in ipairs(candidates) do
+		if type(name) == "string" and Professions.get(name) and name ~= Constants.BASE_PROFESSION_NAME then
+			table.insert(pool, name)
+		end
+	end
+	table.sort(pool)
+	return pool
+end
+
 -- Public API: profession registry ------------------------------------------------------
 
 --[[
@@ -165,29 +194,17 @@ function IdentityAPI:AwardItem(player: Player, uuid: string?, professionArg: Pro
 
 	-- Overloading: normalize the argument into a candidate list, then keep
 	-- only registered, awardable professions and pick one at random.
-	local candidates
-	if professionArg == nil then
-		candidates = Professions.names()
-	elseif type(professionArg) == "string" then
-		candidates = { professionArg }
-	elseif type(professionArg) == "table" then
-		candidates = professionArg
-	else
+	local candidates = toAwardCandidates(professionArg)
+	if not candidates then
 		warn("[IdentityProvider] AwardItem: professionArg must be nil, a string, or a table of strings")
 		return nil
 	end
 
-	local pool = {}
-	for _, name in ipairs(candidates) do
-		if type(name) == "string" and Professions.get(name) and name ~= Constants.BASE_PROFESSION_NAME then
-			table.insert(pool, name)
-		end
-	end
+	local pool = toAwardablePool(candidates)
 	if #pool == 0 then
 		warn("[IdentityProvider] AwardItem: no registered awardable profession matched the request")
 		return nil
 	end
-	table.sort(pool)
 	local classType = pool[rng:NextInteger(1, #pool)]
 
 	session.data.IdentityData[uuid] = {
