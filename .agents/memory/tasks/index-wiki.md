@@ -1,6 +1,6 @@
 # Index, wiki, and code structure
 
-**Status:** in progress
+**Status:** done
 
 ## Goal
 
@@ -24,11 +24,12 @@ rules, so every package is mapped, documented, and structured the same way.
 
 | # | Title | Scope | Branch | PR |
 |---|---|---|---|---|
-| 1 | Task record | Write this record before any work | `plan/index-wiki` |  |
-| 2 | Wiki pages | Move wiki pages into `wiki/information/` and add an installation page | `docs/wiki-pages` |  |
-| 3 | Code optimization | Audit the code, add the central `IdentityAPI` module, and apply the behaviour-preserving refactors | `refactor/code-structure` |  |
-| 4 | Index tree | Move every index into `.agents/index/` and delete `INDEX.md` files | `docs/index-tree` |  |
-| 5 | Release 0.2.1 | Version bump, changelog, log index row, and closing this record | `release/0.2.1` |  |
+| 1 | Task record | Write this record before any work | `plan/index-wiki` | #6 |
+| 2 | Wiki pages | Move wiki pages into `wiki/information/` and add an installation page | `docs/wiki-pages` | #7 |
+| 3 | Code optimization | Audit the code, add the central `IdentityAPI` server module, apply behaviour-preserving refactors | `refactor/code-structure` | #8 |
+| 4 | Agent guide | Create or rewrite `AGENTS.md` with only this package's own content | `docs/agents-guide` | #9 |
+| 5 | Index tree | Move every index into `.agents/index/` and delete `INDEX.md` files | `docs/index-tree` | #10 |
+| 6 | Release 0.2.1 | Version bump, changelog, log index row, and closing this record | `release/0.2.1` | this pull request |
 
 ## Progress
 
@@ -69,3 +70,10 @@ rules, so every package is mapped, documented, and structured the same way.
 
 - Landed: `root-index.md`, `project-index.md`, `project-src-index.md`, `project-src-server-index.md`, `project-wiki-index.md`, `memory-index.md` under `.agents/index/`; every `INDEX.md` deleted.
 - Next task depends on: `project-wiki-logs-index.md`, which the release adds its row to.
+
+### Task 6 — release/0.2.1
+
+- Landed: `wally.toml` version `0.2.1`, `wiki/logs/0/2/1/CHANGELOG.md`, its row in `project-wiki-logs-index.md`,
+  the PR column above, and this closing entry.
+- Left: nothing. No git tag was created.
+- Record closed.
