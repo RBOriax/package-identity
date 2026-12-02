@@ -3,19 +3,19 @@
 
 	Handles PlayerAdded and PlayerRemoving for the Identity package:
 	* loads the DataStore schema when a player joins,
-	* resumes the saved active identity by calling IdentityProvider:Equip,
+	* resumes the saved active identity by calling IdentityAPI:Equip,
 	* autosaves periodically,
 	* persists everything on leave/teleport and on server shutdown.
 
 	This is the only script allowed to talk to DataStoreManager; every other
-	system goes through IdentityProvider.
+	system goes through IdentityAPI.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local IdentityProvider = require(script.Parent:WaitForChild("IdentityProvider.shared"))
+local IdentityAPI = require(script.Parent:WaitForChild("IdentityAPI.shared"))
 local DataStoreManager = require(script.Parent:WaitForChild("DataStoreManager.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
@@ -65,12 +65,12 @@ local function onPlayerAdded(player)
 		return
 	end
 
-	IdentityProvider:InitSession(player, data)
+	IdentityAPI:InitSession(player, data)
 
 	-- The server remembers the active identity across sessions: resume it.
 	local savedUuid = data.ActiveIdentityUUID
 	if savedUuid then
-		if not IdentityProvider:Equip(player, savedUuid) then
+		if not IdentityAPI:Equip(player, savedUuid) then
 			warn(("[Identity] Could not resume identity %s for %s"):format(savedUuid, player.Name))
 		end
 	end
@@ -83,7 +83,7 @@ local function persist(player, finalData)
 end
 
 local function onPlayerRemoving(player)
-	local finalData = IdentityProvider:EndSession(player)
+	local finalData = IdentityAPI:EndSession(player)
 	persist(player, finalData)
 	canSave[player] = nil
 end
@@ -100,7 +100,7 @@ task.spawn(function()
 		task.wait(Constants.AUTOSAVE_INTERVAL)
 		for _, player in ipairs(Players:GetPlayers()) do
 			if canSave[player] then
-				local snapshot = IdentityProvider:GetSaveData(player)
+				local snapshot = IdentityAPI:GetSaveData(player)
 				if snapshot then
 					task.spawn(lockedSave, player.UserId, snapshot)
 				end

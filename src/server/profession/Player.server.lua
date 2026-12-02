@@ -7,7 +7,7 @@
 	Passive EXP: 1 EXP per real-time second, exactly 86400 EXP (one full day)
 	per level, no level cap. A bulk update system tracks LastSyncTime per
 	player, calculates the elapsed time, and flushes it through
-	IdentityProvider:AddBaseExp every five minutes, before every save
+	IdentityAPI:AddBaseExp every five minutes, before every save
 	snapshot, and when the player quits or teleports away.
 ]]
 
@@ -17,7 +17,7 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "profession scripts are server-only")
 
-local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider.shared"))
+local IdentityAPI = require(script.Parent.Parent:WaitForChild("IdentityAPI.shared"))
 
 local sharedRoot = ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Identity")
 local Constants = require(sharedRoot:WaitForChild("Constants.shared"))
@@ -28,7 +28,7 @@ local CONFIG = {
 	Tradable = false,
 }
 
-IdentityProvider:RegisterProfession(Constants.BASE_PROFESSION_NAME, CONFIG)
+IdentityAPI:RegisterProfession(Constants.BASE_PROFESSION_NAME, CONFIG)
 
 local lastSyncTime = {} -- [Player] = os.clock() timestamp of the last flushed second
 
@@ -43,7 +43,7 @@ local function flush(player)
 		return
 	end
 
-	if IdentityProvider:AddBaseExp(player, elapsedSeconds * Constants.BASE_EXP_PER_SECOND) then
+	if IdentityAPI:AddBaseExp(player, elapsedSeconds * Constants.BASE_EXP_PER_SECOND) then
 		-- Advance by whole seconds only, keeping the fractional remainder so
 		-- no play time is ever lost between flushes.
 		lastSyncTime[player] = startedAt + elapsedSeconds
@@ -68,7 +68,7 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 -- Flush right before any save snapshot (autosave, quit, shutdown).
-IdentityProvider:RegisterSaveHook(flush)
+IdentityAPI:RegisterSaveHook(flush)
 
 -- Bulk update loop: sync passive EXP every five minutes.
 task.spawn(function()

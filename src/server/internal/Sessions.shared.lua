@@ -3,7 +3,7 @@
 
 	Internal per-player session state: the loaded data table, the live
 	backpack key, connections, and the pre-save hooks. Internal: only
-	IdentityProvider may require this module.
+	IdentityAPI may require this module.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

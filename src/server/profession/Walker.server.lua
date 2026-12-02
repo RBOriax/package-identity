@@ -4,7 +4,7 @@
 	Example profession demonstrating the rules every file in
 	src/server/profession must follow:
 	  1. Register a configuration exporting the profession's own MaxLevel;
-	     IdentityProvider:AddExp respects that limit.
+	     IdentityAPI:AddExp respects that limit.
 	  2. Reuse the shared modules from src/server/exp where applicable, while
 	     custom built-in logic can live directly in this file.
 	  3. Define the level-up requirement.
@@ -19,7 +19,7 @@ local RunService = game:GetService("RunService")
 
 assert(RunService:IsServer(), "profession scripts are server-only")
 
-local IdentityProvider = require(script.Parent.Parent:WaitForChild("IdentityProvider.shared"))
+local IdentityAPI = require(script.Parent.Parent:WaitForChild("IdentityAPI.shared"))
 local Walk = require(script.Parent.Parent:WaitForChild("exp"):WaitForChild("Walk.shared"))
 
 local PROFESSION_NAME = "Walker"
@@ -34,7 +34,7 @@ local CONFIG = {
 
 local STUDS_PER_EXP = 25 -- distance that earns 1 EXP
 
-IdentityProvider:RegisterProfession(PROFESSION_NAME, CONFIG)
+IdentityAPI:RegisterProfession(PROFESSION_NAME, CONFIG)
 
 local trackers = {} -- [Player] = Walk handle
 
@@ -51,18 +51,18 @@ local function startTracking(player, uuid)
 	trackers[player] = Walk.Track(player, STUDS_PER_EXP, function()
 		-- Custom built-in logic (streak bonuses, multipliers, quests...)
 		-- would slot in right here, next to the shared module.
-		IdentityProvider:AddExp(player, uuid, 1)
+		IdentityAPI:AddExp(player, uuid, 1)
 	end)
 end
 
 -- Only players currently equipped with a Walker identity are monitored.
-IdentityProvider.IdentityEquipped:Connect(function(player, uuid, classType)
+IdentityAPI.IdentityEquipped:Connect(function(player, uuid, classType)
 	if classType == PROFESSION_NAME then
 		startTracking(player, uuid)
 	end
 end)
 
-IdentityProvider.IdentityUnequipped:Connect(function(player, _uuid, classType)
+IdentityAPI.IdentityUnequipped:Connect(function(player, _uuid, classType)
 	if classType == PROFESSION_NAME then
 		stopTracking(player)
 	end
@@ -73,7 +73,7 @@ Players.PlayerRemoving:Connect(stopTracking)
 -- Cover players whose Walker identity was already equipped before this
 -- script connected (for example a session resume racing script start-up).
 for _, player in ipairs(Players:GetPlayers()) do
-	local stats = IdentityProvider:GetStats(player)
+	local stats = IdentityAPI:GetStats(player)
 	if stats and stats.Profession == PROFESSION_NAME and stats.UUID then
 		startTracking(player, stats.UUID)
 	end

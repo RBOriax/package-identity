@@ -4,7 +4,7 @@
 	Defensive wrapper around DataStoreService for the Identity package. Owns
 	the schema defaults, reconciliation of loaded data, and the retry logic.
 	Only PlayerSession.server.lua may use this module; everything else goes
-	through IdentityProvider.
+	through IdentityAPI.
 
 	Schema (one key per UserId):
 	  ActiveIdentityUUID  string?  UUID of the equipped identity, nil = base
@@ -157,7 +157,7 @@ function DataStoreManager.load(userId)
 	return DataStoreManager.reconcile(raw), true
 end
 
--- Saves a snapshot produced by IdentityProvider:GetSaveData or EndSession.
+-- Saves a snapshot produced by IdentityAPI:GetSaveData or EndSession.
 function DataStoreManager.save(userId, data)
 	local dataStore = getStore()
 	if not dataStore or type(data) ~= "table" then

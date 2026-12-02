@@ -3,7 +3,7 @@
 
 	Internal client-facing surface: builds read-only stat snapshots, pushes
 	them through StatsChanged, and answers the rate-limited RequestStats
-	remote. Internal: only IdentityProvider may require this module.
+	remote. Internal: only IdentityAPI may require this module.
 
 	Zero-trust: clients can only READ their own stats here; there is no path
 	that mutates identity state.

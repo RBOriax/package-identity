@@ -3,7 +3,7 @@
 
 	Internal physical-state manager: the live Roblox Backpack, the isolated
 	per-identity holding folders in ServerStorage, the tool template cache,
-	and the Humanoid stats. Internal: only IdentityProvider may require this
+	and the Humanoid stats. Internal: only IdentityAPI may require this
 	module.
 ]]
 
