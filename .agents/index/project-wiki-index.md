@@ -17,3 +17,9 @@ description: Index of wiki/ — the human documentation.
 | [`wiki/information/installation.md`](../../wiki/information/installation.md) | Installation |
 | [`wiki/information/security.md`](../../wiki/information/security.md) | Security -- Player Action Threat Model |
 | [`wiki/information/storage.md`](../../wiki/information/storage.md) | Storage -- DataStore Schema & Isolated Backpacks |
+
+## Child Indexes
+
+| Index | Scope | Load when |
+|---|---|---|
+| [`project-wiki-logs-index.md`](project-wiki-logs-index.md) | `wiki/logs/` | Looking for what changed in a release |
