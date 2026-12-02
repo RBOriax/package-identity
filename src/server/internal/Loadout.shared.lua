@@ -233,6 +233,29 @@ end
 
 -- Character spawns --------------------------------------------------------------------
 
+-- Tools handed out by StarterPack belong to the base profession: merge
+-- their names into its list and, when another identity is live, park
+-- the instances in the base holding folder (duplicates are destroyed).
+local function absorbStarterPackTools(player, session)
+	local base = session.data.BaseProfession
+	local seen = {}
+	for _, name in ipairs(base.Backpack) do
+		seen[name] = true
+	end
+	for _, tool in ipairs(Loadout.collectLiveTools(player)) do
+		local baseIsLive = session.liveKey == Sessions.BASE_KEY
+		if not seen[tool.Name] then
+			seen[tool.Name] = true
+			table.insert(base.Backpack, tool.Name)
+			if not baseIsLive then
+				tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
+			end
+		elseif not baseIsLive then
+			tool:Destroy()
+		end
+	end
+end
+
 -- Absorbs StarterPack tools into the base profession, restores the live
 -- identity's backpack, reapplies stats, and arms the on-death name snapshot.
 function Loadout.onCharacterSpawned(player, session, character)
@@ -242,26 +265,7 @@ function Loadout.onCharacterSpawned(player, session, character)
 			return
 		end
 
-		-- Tools handed out by StarterPack belong to the base profession: merge
-		-- their names into its list and, when another identity is live, park
-		-- the instances in the base holding folder (duplicates are destroyed).
-		local base = session.data.BaseProfession
-		local seen = {}
-		for _, name in ipairs(base.Backpack) do
-			seen[name] = true
-		end
-		for _, tool in ipairs(Loadout.collectLiveTools(player)) do
-			local baseIsLive = session.liveKey == Sessions.BASE_KEY
-			if not seen[tool.Name] then
-				seen[tool.Name] = true
-				table.insert(base.Backpack, tool.Name)
-				if not baseIsLive then
-					tool.Parent = getHoldingFolder(player, Sessions.BASE_KEY, true)
-				end
-			elseif not baseIsLive then
-				tool:Destroy()
-			end
-		end
+		absorbStarterPackTools(player, session)
 
 		Loadout.restore(player, session, session.liveKey)
 		Loadout.applyStatsForKey(player, session, session.liveKey)
