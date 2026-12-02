@@ -192,13 +192,8 @@ end
 
 -- Humanoid stats --------------------------------------------------------------------
 
-function Loadout.applyStats(player, config)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-
+-- The default humanoid stats overlaid with the profession's own Stats.
+local function mergeStats(config): { [string]: any }
 	local stats = {}
 	for property, value in pairs(Constants.DEFAULT_HUMANOID_STATS) do
 		stats[property] = value
@@ -208,8 +203,17 @@ function Loadout.applyStats(player, config)
 			stats[property] = value
 		end
 	end
+	return stats
+end
 
-	for property, value in pairs(stats) do
+function Loadout.applyStats(player, config)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+
+	for property, value in pairs(mergeStats(config)) do
 		local ok = pcall(function()
 			humanoid[property] = value
 		end)
