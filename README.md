@@ -18,7 +18,7 @@ to it and never to each other's data.
 
 | Document | Contents |
 | --- | --- |
-| [INDEX.md](INDEX.md) | Structured index of every file and directory in the package |
+| [.agents/index/root-index.md](.agents/index/root-index.md) | Entry point to every index of the package |
 | [wiki/information/api.md](wiki/information/api.md) | The Central API: every `IdentityAPI` method, with examples |
 | [wiki/information/storage.md](wiki/information/storage.md) | DataStore schema and the isolated backpack mechanics |
 | [wiki/information/feature.md](wiki/information/feature.md) | Features: passive EXP, shared EXP events, and overloading |
