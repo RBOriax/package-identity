@@ -58,3 +58,9 @@ rules, so every package is mapped, documented, and structured the same way.
   - Docs: `wiki/information/api.md` and `README.md` name `IdentityAPI` as the entry point.
 - Left: audit steps 10 to 14 (split `Loadout`, split `Util`, move the `RequestStats` handler out of `ClientSync`, one home for the shared-root require path, one tool-name de-duplication helper); `[IdentityProvider]` log prefixes kept; other wiki pages still use `IdentityProvider` in examples, which stays correct through the forwarder.
 - Next task depends on: the new file `src/server/IdentityAPI.shared.lua`, the forwarder `src/server/IdentityProvider.shared.lua`, and the audit `.agents/memory/decisions/code-audit.md`, which the index lists.
+
+### Task 4 — docs/agents-guide
+
+- Added at the owner's request after this record was written; the task list above is updated at release.
+- Landed: `AGENTS.md` created to describe only this package: what it is, its layout, its central API, and its own coding standards. Generic Git, commit, and indexing rules that come from outside this repository are gone.
+- Next task depends on: `AGENTS.md` pointing at `.agents/index/root-index.md`, which the index task creates.
