@@ -161,6 +161,29 @@ local function toSanitizedIdentity(data: { [string]: any }): IdentityRecord
 	}
 end
 
+-- Access control ----------------------------------------------------------------
+
+local function listContains(list: { any }, value: any): boolean
+	for _, item in ipairs(list) do
+		if item == value then
+			return true
+		end
+	end
+	return false
+end
+
+-- Decides whether a profession name passes an optional whitelist and
+-- blacklist. The blacklist always wins; with no lists everything passes.
+local function passesAccessLists(active: string, whitelist: { string }?, blacklist: { string }?): boolean
+	if type(blacklist) == "table" and listContains(blacklist, active) then
+		return false
+	end
+	if type(whitelist) == "table" then
+		return listContains(whitelist, active)
+	end
+	return true
+end
+
 -- Public API: profession registry ------------------------------------------------------
 
 --[[
@@ -441,24 +464,7 @@ function IdentityAPI:IsProfessionAllowed(player: Player, whitelist: { string }?,
 	if not session then
 		return false -- zero-trust: no loaded data means no access
 	end
-	local active = Sessions.getActiveProfessionName(session)
-
-	if type(blacklist) == "table" then
-		for _, name in ipairs(blacklist) do
-			if name == active then
-				return false
-			end
-		end
-	end
-	if type(whitelist) == "table" then
-		for _, name in ipairs(whitelist) do
-			if name == active then
-				return true
-			end
-		end
-		return false
-	end
-	return true
+	return passesAccessLists(Sessions.getActiveProfessionName(session), whitelist, blacklist)
 end
 
 -- Public API: session lifecycle (used only by PlayerSession.server.lua) --------------------
