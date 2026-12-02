@@ -36,3 +36,9 @@ rules, so every package is mapped, documented, and structured the same way.
 
 - Landed: this record, before any of the work.
 - Left: every other task.
+
+### Task 2 — docs/wiki-pages
+
+- Landed: `wiki/API.md` → `wiki/information/api.md`, `wiki/FEATURE.md` → `wiki/information/feature.md`, `wiki/SECURITY.md` → `wiki/information/security.md`, `wiki/STORAGE.md` → `wiki/information/storage.md`, `wiki/information/installation.md`; links updated.
+- Left: the refactor, the index tree, and the release.
+- Next task depends on: the `wiki/information/` paths, which the index lists.

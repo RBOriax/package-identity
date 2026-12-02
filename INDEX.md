@@ -36,10 +36,10 @@ the instance name, so a module file `Constants.shared.lua` is required as
 
 | Path | Description |
 | --- | --- |
-| `wiki/API.md` | Reference for the Central API (`IdentityProvider`) |
-| `wiki/STORAGE.md` | DataStore schema and isolated backpack mechanics |
-| `wiki/FEATURE.md` | Feature guide: passive EXP, shared EXP events, overloading |
-| `wiki/SECURITY.md` | Player-action threat model, guarantees, and residual risks |
+| `wiki/information/api.md` | Reference for the Central API (`IdentityProvider`) |
+| `wiki/information/storage.md` | DataStore schema and isolated backpack mechanics |
+| `wiki/information/feature.md` | Feature guide: passive EXP, shared EXP events, overloading |
+| `wiki/information/security.md` | Player-action threat model, guarantees, and residual risks |
 
 ## Source (`src/`)
 
